@@ -11,7 +11,7 @@ const YS = q => `https://www.youtube.com/results?search_query=${encodeURICompone
 
 // ---------- reusable readings ----------
 const BISM = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ';
-const R = {
+export const R = {
   ikhlas: {
     name: 'Surah al-Ikhlāṣ (112)',
     about: 'A tiny surah with a giant meaning: Allah is One. The Prophet (s) said it is worth a third of the Qur\'an.',
@@ -109,7 +109,7 @@ function qadrSteps(extra = [], late = []) {
       how: 'The Night of Qadr begins at Maghrib. Pray your wājib namaz first — everything else comes after.',
       why: 'Wājib prayers always come first. Extra worship only counts properly when the wājib is done.',
       reward: 'Starting the night on time with your daily prayers.' },
-    { when: 'After ʿIshāʾ', do: 'Pray 2 rakʿat with Surah al-Ikhlāṣ 7 times',
+    { when: 'After ʿIshāʾ', do: 'Pray 2 rakʿat with Surah al-Ikhlāṣ 7 times', namaz: 'qadr2',
       how: 'Niyyah: “2 rakʿat namaz of Laylatul Qadr, qurbatan ilallāh.” In EACH rakʿat: Surah al-Ḥamd once, then Surah al-Ikhlāṣ 7 times. Finish like Fajr namaz.',
       read: [{ ...R.ikhlas, seq: [['Rakʿat 1 — Surah al-Ikhlāṣ', 7], ['Rakʿat 2 — Surah al-Ikhlāṣ', 7]] }],
       why: 'Surah al-Ikhlāṣ says Allah is One — the best way to begin the most important night.',
@@ -139,9 +139,7 @@ function qadrSteps(extra = [], late = []) {
         en: 'O Allah, for the sake of this Qur\'an, for the sake of the one You sent with it, for the sake of every believer You praised in it, and for the sake of Your right over them — for no one knows Your right better than You.' },
       { name: 'Then say each name 10 times',
         about: 'Like asking a teacher with the help of their very best students — the people closest to Allah.',
-        ar: QADR_NAMES.map(n => n[0]).join('، '),
-        tr: QADR_NAMES.map(n => n[1]).join(' · '),
-        en: QADR_NAMES.map(n => n[2]).join(' · '),
+        list: QADR_NAMES,
         seq: QADR_NAMES.map(n => [`${n[0]} — ${n[1]}`, 10]) }],
       then: 'Keep the Qur\'an on your head and ask Allah for what you need.',
       why: 'Putting the Qur\'an above our head shows respect: Allah\'s rules come above everything else we want.',
@@ -170,8 +168,9 @@ function qadrSteps(extra = [], late = []) {
       how: 'Put a coin in a charity box, or a grown-up can give online. Even a small amount counts.',
       why: 'Sharing shows we care for others, just as Allah cares for us.',
       reward: 'Every good deed tonight is better than the same deed in 1,000 months (Qur\'an 97:3).' },
-    { when: 'If you can', do: 'Pray 100 rakʿat (grown-ups) — or a few sets',
-      how: '50 namaz of 2 rakʿat. In each rakʿat: al-Ḥamd, then al-Ikhlāṣ 10 times. Children can pray 1–3 sets.',
+    { when: 'If you can — spread through the night', do: 'Pray 100 rakʿat (grown-ups) — or a few sets', namaz: 'qadr100',
+      how: 'How to read it: the 100 rakʿat are 50 separate namaz of 2 rakʿat, each prayed just like Fajr. Niyyah for each one: “2 rakʿat of the 100-rakʿat namaz of Laylatul Qadr, qurbatan ilallāh.” In EVERY rakʿat: Surah al-Ḥamd once, then Surah al-Ikhlāṣ 10 times, then rukūʿ, two sajdahs. Qunūt in the 2nd rakʿat, then tashahhud and salām. Each set takes about 4–5 minutes, so all 50 take around 3–4 hours — you don\'t need to do them in one go. Children can pray 1–3 sets. Tap “Step-by-step guide” to be walked through a set, with a counter for the sets you\'ve done.',
+      read: [{ ...R.ikhlas, name: 'Surah al-Ikhlāṣ — 10 times in every rakʿat', about: 'This is what you read after al-Ḥamd in each rakʿat.' }, { name: 'Sets done', about: 'Goes up by itself when you finish a set in the step-by-step guide — or tap it yourself.', count: 50, sets: true }],
       why: 'Extra namaz on a precious night is like filling a bag with gold while the shop is open.',
       reward: 'One of the recommended common amaal (duas.org, al-shia.org).' },
     ...late,
@@ -284,11 +283,11 @@ export const GUIDES = [
     steps: () => [
       { when: 'Before sunset', do: 'Have a ghusl', how: 'Niyyah: “Ghusl of the 15th night of Shaʿbān, qurbatan ilallāh.”', why: 'Washing away sins and getting ready for a blessed night.', reward: 'Part of the night\'s amaal (duas.org).' },
       { when: 'After sunset', do: 'Pray Maghrib and ʿIshāʾ', how: 'Wājib first.', why: 'Everything else builds on the wājib.', reward: '—' },
-      { when: 'After ʿIshāʾ', do: 'Pray 2 rakʿat, then the tasbīḥ',
+      { when: 'After ʿIshāʾ', do: 'Pray 2 rakʿat, then the tasbīḥ', namaz: 'shaban2',
         how: 'Rakʿat 1: al-Ḥamd + al-Kāfirūn. Rakʿat 2: al-Ḥamd + al-Ikhlāṣ. Then say Subḥānallāh 33, Alḥamdulillāh 33, Allāhu Akbar 34.',
         read: [R.kafirun, R.ikhlas, { name: 'Tasbīḥ after the 2 rakʿat', about: 'Praise straight after the namaz.', seq: [['سُبْحَانَ اللّٰهِ — Subḥānallāh', 33], ['اَلْحَمْدُ لِلّٰهِ — Alḥamdulillāh', 33], ['اَللّٰهُ أَكْبَرُ — Allāhu Akbar', 34]] }],
         why: 'Opening the night with namaz and praise.', reward: 'Narrated in the night\'s amaal (duas.org; Mafātīḥ al-Jinān).' },
-      { when: 'Then', do: 'Say salām to Imam Ḥusayn (a), then pray 2 rakʿat of ziyārat',
+      { when: 'Then', do: 'Say salām to Imam Ḥusayn (a), then pray 2 rakʿat of ziyārat', namaz: 'ziyarat2',
         how: 'There is a special ziyārat for tonight — follow it with the video. Short version: the salāms below.',
         read: [{ ...R.ziyaratHusaynShort, yt: [Y('QkytW5vXCxI'), 'Special Ziyārat of Imam Ḥusayn (a) for 15th Shaʿbān'] }],
         why: 'The souls of the prophets visit Imam Ḥusayn (a) tonight.',
@@ -321,7 +320,7 @@ export const GUIDES = [
       { when: 'Eid morning', do: 'Have a ghusl and wear your best clothes', how: 'Use perfume (ʿiṭr) too.', why: 'Looking our best for Allah on a happy day.', reward: 'Going out in your best clothes and perfume is recommended (WikiShia).' },
       { when: 'Before the Eid namaz', do: 'Pay Zakāt al-Fiṭrah', how: 'A grown-up pays it for each person in the household — check your mosque or marjaʿ for this year\'s amount.', why: 'So that poor families can celebrate Eid too.', reward: 'The Qur\'an links purifying yourself before praying to Zakāt al-Fiṭrah (87:14–15, WikiShia).' },
       { when: 'Before the Eid namaz', do: 'Eat a date or something sweet', how: '—', why: 'Today we don\'t fast — it\'s a celebration.', reward: 'Recommended on Eid al-Fiṭr (WikiShia).' },
-      { when: 'After sunrise, before midday', do: 'Pray the Eid namaz', how: 'Open the “Eid Namaz” guide in the Namaz section for every step.', link: 'eid-prayer', why: 'The believers praying together on their happiest day.', reward: 'On Eid days Allah looks upon the earth with grace (WikiShia).' }
+      { when: 'After sunrise, before midday', do: 'Pray the Eid namaz', namaz: 'eid', how: 'Open the “Eid Namaz” guide in the Namaz section for every step.', link: 'eid-prayer', why: 'The believers praying together on their happiest day.', reward: 'On Eid days Allah looks upon the earth with grace (WikiShia).' }
     ],
     src: [['al-islam.org — Eve & Day of Eid', 'https://al-islam.org/media/10-important-tips-eve-day-eid-ramadan'], ['WikiShia — Eid Prayer', 'https://en.wikishia.net/view/Eid_Prayer']] },
 
@@ -332,7 +331,7 @@ export const GUIDES = [
     steps: () => [
       { when: 'Morning', do: 'Fast — if it won\'t make you too weak for dua', how: 'Grown-ups and older children who can.', why: 'Making the day special.', reward: 'Recommended unless it weakens you from making dua (IMAM).' },
       { when: 'Around midday', do: 'Have a ghusl', how: 'Wherever you are.', why: 'Washing away the weight of our mistakes.', reward: 'Imam al-Ṣādiq (a) recommended ghusl on ʿArafah wherever you may be (IMAM, Wasāʾil al-Shīʿa).' },
-      { when: 'After Ẓuhr and ʿAṣr', do: 'Pray 2 rakʿat under the open sky',
+      { when: 'After Ẓuhr and ʿAṣr', do: 'Pray 2 rakʿat under the open sky', namaz: 'arafah2',
         how: 'Rakʿat 1: al-Ḥamd + al-Ikhlāṣ. Rakʿat 2: al-Ḥamd + al-Kāfirūn. Then tell Allah your mistakes honestly.',
         read: [R.ikhlas, R.kafirun],
         why: 'Standing under Allah\'s big sky and owning up to our mistakes.', reward: 'To gain a share of the reward of ʿArafāt and forgiveness (Bayynat).' },
@@ -356,7 +355,7 @@ export const GUIDES = [
     steps: () => [
       { when: 'Morning', do: 'Fast (if you can)', how: 'Grown-ups and older children.', why: 'To thank Allah for guiding us to Imam ʿAlī (a).', reward: 'Imam al-Ṣādiq (a): fasting the day of Ghadīr is atonement for 60 years (Iqbāl al-Aʿmāl, via IMAM).' },
       { when: 'Morning', do: 'Have a ghusl', how: 'With the hope of Allah\'s blessings. It does not replace wuḍūʾ.', why: 'Getting ready to celebrate.', reward: 'Recommended by Sayyid Sistani (Minhāj al-Ṣāliḥīn vol. 1 p. 121, via IMAM).' },
-      { when: 'Morning', do: 'Pray the 2 rakʿat of Ghadīr',
+      { when: 'Morning', do: 'Pray the 2 rakʿat of Ghadīr', namaz: 'ghadir2',
         how: 'In EACH rakʿat: al-Ḥamd, then Surah al-Ikhlāṣ 10×, Āyat al-Kursī 10×, Surah al-Qadr 10×. Use the counter.',
         read: [R.ikhlas, { name: 'Āyat al-Kursī (2:255)', about: 'The “Verse of the Throne” — it describes Allah\'s power and knowledge, and protects whoever reads it.',
           ar: 'اللّٰهُ لَا إِلٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَّهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَن ذَا الَّذِي يَشْفَعُ عِندَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ',
@@ -388,7 +387,7 @@ export const GUIDES = [
           en: 'May Allah make our reward great for our grief over al-Ḥusayn, peace be on him, and make us and you among those who seek justice for him with his successor, Imam al-Mahdi from the family of Muḥammad, peace be on them.' }],
         why: 'We show love by sharing the Imam\'s sadness.', reward: 'Recommended in the ʿĀshūrāʾ amaal (duas.org).' },
       { when: 'Until late afternoon', do: 'Stay away from food and drink (fāqa)', how: 'This is NOT a fast — don\'t make the niyyah of fasting. Young children eat normally.', why: 'To remember the thirst of Imam Ḥusayn (a) and the children of Karbala.', reward: 'A recommended half-day act of grief (al-islam.org, duas.org).' },
-      { when: 'After Fajr, before Ẓuhr', do: 'Pray 4 rakʿat (2 + 2)',
+      { when: 'After Fajr, before Ẓuhr', do: 'Pray 4 rakʿat (2 + 2)', namaz: 'ashura4',
         how: 'First namaz — Rakʿat 1: al-Ḥamd + al-Kāfirūn. Rakʿat 2: al-Ḥamd + al-Ikhlāṣ. Second namaz — Rakʿat 1: al-Ḥamd + al-Aḥzāb. Rakʿat 2: al-Ḥamd + al-Munāfiqūn. (Check the last two in your Mafātīḥ.)',
         read: [R.kafirun, R.ikhlas], why: 'A namaz of sadness and love.', reward: 'Part of the ʿĀshūrāʾ amaal (duas.org; Hujjat).' },
       { when: 'Morning — best under the sky, facing Karbala', do: 'Read Ziyārat ʿĀshūrāʾ',
@@ -426,7 +425,7 @@ export const GUIDES = [
     src: [['duas.org — Friday night rites', 'https://www.duas.org/pdfs/Friday%20Night%20Rites.pdf'], ['duas.org — Sahifa Mahdi (Thursday)', 'https://duas.org/SahifaMahdi/IndexD.htm'], ['al-islam.org — Friday', 'https://al-islam.org/node/35839']] },
 
   // ================= NAMAZ =================
-  { id: 'layl', cat: 'namaz', icon: '🌌',
+  { id: 'layl', cat: 'namaz', walk: 'layl', icon: '🌌',
     title: 'Ṣalāt al-Layl (Night Prayer)', when: 'After midnight until Fajr — best just before Fajr',
     intro: '11 rakʿat in the quiet of the night. It is optional, but called the closest to wājib of all the extra prayers.', kid: 'Start small: wake 10 minutes before Fajr and pray just the 1-rakʿat Witr. That counts!',
     need: ['An alarm', 'Wuḍūʾ', 'Tasbīḥ beads (or use the counter)'],
@@ -434,7 +433,7 @@ export const GUIDES = [
       { when: 'Before Fajr', do: 'Wake up and make wuḍūʾ', how: 'Short of time? Skip to the Witr step — even just Witr is a big reward.', why: 'Leaving a warm bed for Allah shows real love.', reward: 'The Prophet (s) told Imam ʿAlī (a) three times: “Upon you is Ṣalāt al-Layl.”', yt: [Y('lq2YTEbnxoc'), 'How to pray Ṣalāt al-Layl — the Shia way'] },
       { when: 'Step 1', do: 'Pray 8 rakʿat Nāfilat al-Layl (4 × 2)', how: 'Four namaz of 2 rakʿat, each just like Fajr. Niyyah: “2 rakʿat Nāfilat al-Layl, qurbatan ilallāh.” Any short surah after al-Ḥamd.', why: 'Talking to Allah while the world sleeps.', reward: 'The Night Prayer brings light to your face and heart (al-islam.org).' },
       { when: 'Step 2', do: 'Pray 2 rakʿat Shafʿ', how: 'Rakʿat 1: al-Ḥamd, al-Ikhlāṣ, al-Nās. Rakʿat 2: al-Ḥamd, al-Ikhlāṣ, al-Falaq. No qunūt needed.', read: [R.ikhlas], why: '“Shafʿ” means pair — it prepares you for the Witr.', reward: 'Part of the 11 rakʿat (al-islam.org).' },
-      { when: 'Step 3', do: 'Pray 1 rakʿat Witr — stand for a long qunūt', how: 'Al-Ḥamd, then al-Ikhlāṣ (many say it 3 times), al-Falaq and al-Nās. Then raise your hands for qunūt and do the next four steps inside the qunūt.', why: 'The heart of the Night Prayer.', reward: 'If short of time, pray at least the last 3 rakʿat — or just Witr (al-islam.org).' },
+      { when: 'Step 3', do: 'Pray 1 rakʿat Witr — stand for a long qunūt', namaz: 'layl', how: 'Al-Ḥamd, then al-Ikhlāṣ (many say it 3 times), al-Falaq and al-Nās. Then raise your hands for qunūt and do the next four steps inside the qunūt.', why: 'The heart of the Night Prayer.', reward: 'If short of time, pray at least the last 3 rakʿat — or just Witr (al-islam.org).' },
       { when: 'In the qunūt', do: 'Say istighfār 70 times', read: [{ ...R.istighfar, count: 70 }], why: 'Seventy sorries in the quietest time.', reward: 'Recommended in the Witr qunūt (al-islam.org).' },
       { when: 'In the qunūt', do: 'Pray for 40 believers by name', how: 'Say “Allāhummaghfir li…” and a name — family, friends, teachers, people who have passed away. Count 40 on the counter.',
         read: [{ name: 'Allāhummaghfir li…', about: 'A short dua of forgiveness for someone else.', ar: 'اَللّٰهُمَّ اغْفِرْ لِـ …', tr: 'Allāhummaghfir li-… (name)', en: 'O Allah, forgive … (name).', count: 40 }], why: 'Caring for others in your secret prayers.', reward: 'Recommended in the Witr qunūt (al-islam.org).' },
@@ -445,7 +444,7 @@ export const GUIDES = [
     ],
     src: [['al-islam.org — Ṣalāt al-Layl method', 'https://al-islam.org/node/17221'], ['al-islam.org — Ṣalāt al-Layl tutorial', 'https://al-islam.org/node/95156']] },
 
-  { id: 'ghufayla', cat: 'namaz', icon: '🐋',
+  { id: 'ghufayla', cat: 'namaz', walk: 'ghufayla', icon: '🐋',
     title: 'Ṣalāt al-Ghufayla', when: 'Every day, between Maghrib and ʿIshāʾ',
     intro: '2 rakʿat at a time when people are often busy and forget Allah (“ghafla” means forgetfulness).', kid: 'It tells the story of Prophet Yūnus (a) inside the whale, calling to Allah in the dark — and Allah saved him!',
     need: ['Wuḍūʾ', 'Learn the two short passages below (or read them from the screen)'],
@@ -477,7 +476,7 @@ export const GUIDES = [
     ],
     src: [['WikiShia — Ghufayla Prayer', 'https://en.wikishia.net/view/Ghufayla_prayer'], ['al-islam.org — How to pray Ghufayla', 'https://al-islam.org/node/113056']] },
 
-  { id: 'jafar', cat: 'namaz', icon: '🎁',
+  { id: 'jafar', cat: 'namaz', walk: 'jafar', icon: '🎁',
     title: 'Ṣalāt Jaʿfar al-Ṭayyār', when: 'Any time — especially when you have an important need',
     intro: 'A 4-rakʿat prayer the Prophet (s) gave as a gift to his cousin Jaʿfar when he came back from Abyssinia.', kid: 'It\'s a present from the Prophet (s): 300 praises of Allah hidden inside 4 rakʿat!',
     need: ['Wuḍūʾ', 'Tasbīḥ beads or the counter', 'About 20 minutes'],
@@ -494,7 +493,7 @@ export const GUIDES = [
     ],
     src: [['WikiShia — Jaʿfar al-Ṭayyār Prayer', 'https://en.wikishia.net/view/Ja%27far_al-Tayyar_Prayer']] },
 
-  { id: 'wahshat', cat: 'namaz', icon: '🕯️',
+  { id: 'wahshat', cat: 'namaz', walk: 'wahshat', icon: '🕯️',
     title: 'Ṣalāt al-Waḥshat', when: 'The first night after someone is buried — best after ʿIshāʾ',
     intro: '2 rakʿat we pray as a gift for someone who has just passed away.', kid: 'The first night in the grave can feel lonely. This namaz sends that person a gift of light.',
     need: ['The name of the person who passed away'],
@@ -507,7 +506,7 @@ export const GUIDES = [
     ],
     src: [['WikiShia — Prayer of Burial Night', 'https://en.wikishia.net/view/Prayer_of_Burial_Night']] },
 
-  { id: 'ayat', cat: 'namaz', icon: '🌘',
+  { id: 'ayat', cat: 'namaz', walk: 'ayat', icon: '🌘',
     title: 'Ṣalāt al-Āyāt', when: 'Wājib after an eclipse, an earthquake or a frightening natural event',
     intro: 'When nature shows Allah\'s power, we turn to Him instead of being scared.', kid: 'An eclipse or earthquake reminds us how great Allah is. This namaz helps us feel calm.',
     note: 'This is a wājib prayer with detailed rulings (timing, missed eclipses, women in ḥayḍ). Check your marjaʿ\'s rulings.',
@@ -521,7 +520,7 @@ export const GUIDES = [
     ],
     src: [['WikiShia — Al-Āyāt Prayer', 'https://en.wikishia.net/view/Al-Ayat_Prayer'], ['sistani.org — Islamic Laws', 'https://www.sistani.org/english/book/48/']] },
 
-  { id: 'eid-prayer', cat: 'namaz', icon: '🎉',
+  { id: 'eid-prayer', cat: 'namaz', walk: 'eid', icon: '🎉',
     title: 'Eid Namaz (al-Fiṭr & al-Aḍḥā)', when: 'Eid day, from sunrise until midday',
     intro: '2 rakʿat with extra takbīrs and qunūts. During the Imam\'s occultation it is mustaḥab (recommended).', kid: 'Count on your fingers: 5 takbīrs in the first rakʿat, 4 in the second!',
     need: ['Ghusl', 'Wuḍūʾ'],

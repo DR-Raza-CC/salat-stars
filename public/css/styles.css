@@ -240,3 +240,13 @@ body[data-theme="adult"] .saying .q, body[data-theme="teen"] .saying .q { font-f
 .am-src li { margin: 4px 0; }
 .am-today .am-ic { font-size: 26px; width: 34px; }
 @media (prefers-reduced-motion: reduce) { .am-tap:active { transform: none; } }
+
+.am-walkbtn { margin-top: 12px; }
+.am-list { margin-top: 10px; border-top: 1px solid var(--line); }
+.am-lrow { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.am-ln { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--chip); font-weight: 800; font-size: 13px; margin-top: 6px; }
+.am-lar { font-size: 24px; line-height: 1.7; text-align: right; }
+.am-ltr { font-style: italic; font-weight: 600; }
+.am-pos { display: flex; gap: 12px; align-items: center; }
+.am-posic { font-size: 44px; line-height: 1; flex: none; }
+.am-wstep .am-do { margin-top: 0; }

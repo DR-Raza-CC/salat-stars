@@ -1,9 +1,10 @@
 // Salat Stars — Amaal tab: step-by-step guides for special nights, namaz and daily amaal.
 // Progress (ticks and counters) is saved on this phone, per family member.
 import { GUIDES, CATS, stepsOf, guideById, guideForDate } from './core/amaal-data.js';
+import { WALKS, buildSet } from './core/namaz-walk.js';
 
 let ctx = null;                        // { ls, esc, toast, confetti, me, render, setTab }
-const ui = { cat: 'nights', id: null, step: 0, q: '' };
+const ui = { cat: 'nights', id: null, step: 0, q: '', walk: null };
 
 export function init(c) { ctx = c; }
 
@@ -37,14 +38,17 @@ function counterHTML(g, si, ri, r) {
       <div class="row" style="gap:6px;margin-top:6px"><button class="btn small ghost" data-act="amundo" data-si="${si}" data-ri="${ri}">Undo</button><button class="btn small ghost" data-act="amzero" data-si="${si}" data-ri="${ri}">Reset count</button></div></div></div>`;
 }
 
-function readHTML(g, si, ri, r) {
+function readHTML(g, si, ri, r) { return readBox(r, total(r) ? counterHTML(g, si, ri, r) : ''); }
+
+function readBox(r, counter) {
   return `<div class="am-read">
     <div class="am-rname">📖 Read: ${e(r.name)}</div>
     ${r.about ? `<p class="am-about">${e(r.about)}</p>` : ''}
     ${r.ar ? `<div class="am-lbl">Arabic</div><div class="arabic am-ar" lang="ar">${lines(r.ar)}</div>` : ''}
     ${r.tr ? `<div class="am-lbl">Say it like this</div><p class="am-tr">${e(r.tr)}</p>` : ''}
     ${r.en ? `<div class="am-lbl">What it means</div><p class="am-en">${e(r.en)}</p>` : ''}
-    ${total(r) ? counterHTML(g, si, ri, r) : ''}
+    ${r.list ? `<div class="am-list">${r.list.map((x, i) => `<div class="am-lrow"><span class="am-ln">${i + 1}</span><div class="grow"><div class="arabic am-lar" lang="ar">${e(x[0])}</div><div class="am-ltr">${e(x[1])}</div><div class="small muted">${e(x[2])}</div></div></div>`).join('')}</div>` : ''}
+    ${counter}
     ${r.yt || r.yt2 ? `<div class="am-yts">${ytBtn(r.yt)}${ytBtn(r.yt2)}</div>` : ''}
   </div>`;
 }
@@ -59,6 +63,7 @@ function stepHTML(g, si) {
     ${(s.read || []).map((r, ri) => readHTML(g, si, ri, r)).join('')}
     ${s.then ? `<p class="am-then">➡️ ${e(s.then)}</p>` : ''}
     ${s.yt ? `<div class="am-yts">${ytBtn(s.yt)}</div>` : ''}
+    ${s.namaz ? `<button class="btn block gold am-walkbtn" data-act="amwalk" data-w="${s.namaz}" data-si="${si}">🧎 Step-by-step guide — how to pray it</button>` : ''}
     ${s.link ? `<button class="btn small ghost" style="margin-top:8px" data-act="amopen" data-id="${s.link}">Open the ${e(guideById(s.link).title)} guide →</button>` : ''}
     <details class="am-why"><summary>🤔 Why do we do this?</summary><p>${e(s.why)}</p></details>
     ${s.reward && s.reward !== '—' ? `<details class="am-gain"><summary>🎁 What's the reward?</summary><p>${e(s.reward)}</p></details>` : ''}
@@ -80,6 +85,7 @@ function guideView(g) {
       <div class="small" style="opacity:.9">${n} of ${S.length} steps done</div></div>
     <div class="card"><h3>Why is this special?</h3><p style="margin:0">${e(g.intro)}</p>
       <p class="am-kid">🧒 ${e(g.kid)}</p>
+      ${g.walk ? `<button class="btn block gold am-walkbtn" data-act="amwalk" data-w="${g.walk}">🧎 Step-by-step guide — how to pray it</button>` : ''}
       ${g.note ? `<p class="hint">⚠️ ${e(g.note)}</p>` : ''}
       ${g.need?.length ? `<h3 style="margin-top:12px">You'll need</h3><ul class="am-need">${g.need.map(x => `<li>${e(x)}</li>`).join('')}</ul>` : ''}</div>
     ${stepHTML(g, ui.step)}
@@ -105,6 +111,7 @@ function listView() {
 }
 
 export function view() {
+  if (ui.walk) return walkView();
   const g = ui.id && guideById(ui.id);
   return g ? guideView(g) : listView();
 }
@@ -128,6 +135,50 @@ export function calendarLink(hm, hd) {
   return g ? `<button class="btn small ghost" style="margin-top:6px" data-act="amopen" data-id="${g.id}">🤲 Amaal guide</button>` : '';
 }
 
+// ---------- Step-by-step namaz walkthrough ----------
+const wKey = w => 'amwalk.' + (ctx.me() || 'anon') + '.' + w;
+function walkSteps() {
+  const W = WALKS[ui.walk.w], st = buildSet(W.sets[ui.walk.set]).slice();
+  if (ui.walk.set === W.sets.length - 1 && W.after) st.push({ pos: 'After the namaz', icon: '📿', how: 'Stay sitting where you prayed and read:', read: W.after });
+  return st;
+}
+function wCounter(i, ri, r) {
+  const k = `${i}-${ri}`, c = ui.walk.c[k] || 0, T = total(r);
+  let now = c >= T ? 'Done — mashaAllah!' : `${T - c} to go`;
+  if (r.seq && c < T) { let left = c; for (const [w, n] of r.seq) { if (left < n) { now = `<span class="am-now">${e(w)}</span> <span class="small muted">${left + 1} of ${n}</span>`; break; } left -= n; } }
+  return `<div class="am-count" data-wk="${k}"><button class="am-tap ${c >= T ? 'full' : ''}" data-act="amwtap" data-i="${i}" data-ri="${ri}" aria-label="Count one">${c}</button>
+    <div class="grow"><b>${c} / ${T}</b><div class="small">${now}</div><div class="row" style="gap:6px;margin-top:6px"><button class="btn small ghost" data-act="amwundo" data-i="${i}" data-ri="${ri}">Undo</button></div></div></div>`;
+}
+function walkView() {
+  const W = WALKS[ui.walk.w], set = W.sets[ui.walk.set], st = walkSteps(), i = Math.min(ui.walk.i, st.length - 1), s = st[i];
+  const reps = set.repeat || 1, last = i === st.length - 1;
+  const moreReps = ui.walk.rep < reps, moreSets = ui.walk.set < W.sets.length - 1;
+  const next = !last ? 'Next →' : moreReps ? `Set ${ui.walk.rep} done ✓ — start set ${ui.walk.rep + 1}` : moreSets ? 'Namaz done ✓ — next namaz →' : 'Namaz complete ✓';
+  const setName = W.sets.length > 1 || reps > 1 ? [set.label ? e(set.label) : W.sets.length > 1 ? `Namaz ${ui.walk.set + 1} of ${W.sets.length}` : '', reps > 1 ? `set ${ui.walk.rep} of ${reps}` : ''].filter(Boolean).join(' · ') : '';
+  return `<div class="wrap am">
+    <button class="linkbtn" data-act="amwexit">← Back to the guide</button>
+    <div class="hero am-hero"><div class="stars">🧎</div><div class="greet">${e(W.title)}</div>
+      <div class="dates">Step-by-step guide${setName ? ' · ' + setName : ''}</div>
+      <div class="bar am-bar" style="background:rgba(255,255,255,.25)"><i style="width:${(i + 1) / st.length * 100}%;background:#fde047"></i></div>
+      <div class="small" style="opacity:.9">Position ${i + 1} of ${st.length}</div></div>
+    ${W.sets.length > 1 ? `<div class="seg" style="margin-top:12px">${W.sets.map((x, k) => `<button class="${k === ui.walk.set ? 'on' : ''}" data-act="amwset" data-k="${k}">${e(x.label || 'Namaz ' + (k + 1))}</button>`).join('')}</div>` : ''}
+    ${W.intro && i === 0 ? `<div class="card"><p style="margin:0">${e(W.intro)}</p></div>` : ''}
+    <div class="card am-step am-wstep">
+      <div class="am-pos"><span class="am-posic">${s.icon}</span><div><div class="small muted">Now:</div><h2 class="am-do">${e(s.pos)}</h2></div></div>
+      <p class="am-how">${e(s.how)}</p>
+      ${s.read.map((r, ri) => readBox(r, total(r) ? wCounter(i, ri, r) : '')).join('')}
+      <div class="row" style="gap:8px;margin-top:14px">
+        <button class="btn ghost" data-act="amwprev" ${i === 0 ? 'disabled' : ''}>← Back</button>
+        <button class="btn grow ${last ? 'gold' : ''}" data-act="amwnext">${next}</button></div>
+      ${reps > 1 ? `<button class="btn small ghost block" style="margin-top:8px" data-act="amwexit">Stop for now — I'll carry on later (set ${ui.walk.rep} of ${reps} is saved)</button>` : ''}
+    </div>
+    <div class="card"><h3>All positions</h3>${st.map((x, k) => `<button class="am-li ${k < i ? 'done' : ''} ${k === i ? 'cur' : ''}" data-act="amwgo" data-i="${k}"><span class="am-n">${k < i ? '✓' : k + 1}</span><span class="grow"><b>${x.icon} ${e(x.pos)}</b></span></button>`).join('')}
+      <p class="hint">Positions follow the Jaʿfari method. Check the details with your marjaʿ\'s rulings.</p></div>
+  </div>`;
+}
+const wSave = () => ctx.ls.set(wKey(ui.walk.w), { set: ui.walk.set, rep: ui.walk.rep });
+const wTop = () => { ctx.render(); scrollTo(0, 0); };
+
 // ---------- actions (merged into the app's click handlers) ----------
 function bump(el, d) {
   const g = guideById(ui.id), si = +el.dataset.si, ri = +el.dataset.ri;
@@ -145,12 +196,20 @@ function bump(el, d) {
   if (box) { box.outerHTML = counterHTML(g, si, ri, r); document.querySelector(`.am-count[data-k="${k}"] .am-tap`)?.focus(); }
 }
 
+function wBump(el, d) {
+  const i = +el.dataset.i, ri = +el.dataset.ri, r = walkSteps()[i].read[ri], k = `${i}-${ri}`;
+  ui.walk.c[k] = Math.max(0, Math.min(total(r), (ui.walk.c[k] || 0) + d));
+  try { if (d > 0) navigator.vibrate?.(10); } catch { }
+  const box = document.querySelector(`.am-count[data-wk="${k}"]`);
+  if (box) { box.outerHTML = wCounter(i, ri, r); document.querySelector(`.am-count[data-wk="${k}"] .am-tap`)?.focus(); }
+}
+
 export const handlers = {
   amcat: el => { ui.cat = el.dataset.c; ui.q = ''; ctx.render(); },
-  amopen: el => { ui.id = el.dataset.id; ui.step = 0; const g = guideById(ui.id), p = prog(ui.id);
+  amopen: el => { ui.walk = null; ui.id = el.dataset.id; ui.step = 0; const g = guideById(ui.id), p = prog(ui.id);
     const first = stepsOf(g).findIndex((_, i) => !p.done[i]); ui.step = first < 0 ? 0 : first;
     ctx.setTab('amaal'); ctx.render(); scrollTo(0, 0); },
-  amback: () => { ui.id = null; ctx.render(); scrollTo(0, 0); },
+  amback: () => { ui.id = null; ui.walk = null; ctx.render(); scrollTo(0, 0); },
   amgo: el => { ui.step = +el.dataset.i; ctx.render(); document.querySelector('.am-step')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   amprev: () => { ui.step = Math.max(0, ui.step - 1); ctx.render(); document.querySelector('.am-step')?.scrollIntoView({ block: 'start' }); },
   amtick: el => {
@@ -162,6 +221,34 @@ export const handlers = {
     if (i < S.length - 1) ui.step = i + 1;
     ctx.render(); document.querySelector('.am-step')?.scrollIntoView({ block: 'start' });
   },
+  amwalk: el => {
+    const w = el.dataset.w, saved = ctx.ls.get(wKey(w)) || { set: 0, rep: 1 };
+    ui.walk = { w, set: saved.set || 0, rep: saved.rep || 1, i: 0, c: {}, from: ui.id ? { id: ui.id, si: el.dataset.si != null ? +el.dataset.si : null } : null };
+    wTop();
+  },
+  amwexit: () => { ui.walk = null; wTop(); },
+  amwgo: el => { ui.walk.i = +el.dataset.i; wTop(); },
+  amwprev: () => { ui.walk.i = Math.max(0, ui.walk.i - 1); wTop(); },
+  amwset: el => { ui.walk.set = +el.dataset.k; ui.walk.rep = 1; ui.walk.i = 0; ui.walk.c = {}; wSave(); wTop(); },
+  amwnext: () => {
+    const W = WALKS[ui.walk.w], st = walkSteps(), reps = W.sets[ui.walk.set].repeat || 1;
+    if (ui.walk.i < st.length - 1) { ui.walk.i++; return wTop(); }
+    ui.walk.i = 0; ui.walk.c = {};
+    const fr = ui.walk.from;
+    if (fr && fr.si != null) { // bump a "sets done" counter on the guide step, if it has one
+      const rs = stepsOf(guideById(fr.id))[fr.si].read || [], ri = rs.findIndex(r => r.sets);
+      if (ri >= 0) { const p = prog(fr.id), k = `${fr.si}-${ri}`; p.c[k] = Math.min(total(rs[ri]), (p.c[k] || 0) + 1); saveProg(fr.id, p); }
+    }
+    if (ui.walk.rep < reps) { ui.walk.rep++; wSave(); ctx.toast(`Set done ⭐ — now set ${ui.walk.rep} of ${reps}`); return wTop(); }
+    if (ui.walk.set < W.sets.length - 1) { ui.walk.set++; ui.walk.rep = 1; wSave(); ctx.toast('Namaz done ⭐ — on to the next one'); return wTop(); }
+    // all finished
+    ctx.ls.set(wKey(ui.walk.w), { set: 0, rep: 1 });
+    const from = ui.walk.from; ui.walk = null;
+    if (from && from.si != null) { const p = prog(from.id); p.done[from.si] = true; saveProg(from.id, p); }
+    ctx.toast('Namaz complete — may Allah accept! 🌟'); ctx.confetti(); wTop();
+  },
+  amwtap: el => wBump(el, 1),
+  amwundo: el => wBump(el, -1),
   amtap: el => bump(el, 1),
   amundo: el => bump(el, -1),
   amzero: el => bump(el, 0),
