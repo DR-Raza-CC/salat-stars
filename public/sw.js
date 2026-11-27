@@ -1,7 +1,7 @@
 // Salat Stars service worker: offline shell + prayer notifications.
-const CACHE = 'salat-stars-v1';
+const CACHE = 'salat-stars-v2';
 const SHELL = ['/', '/index.html', '/css/styles.css', '/js/app.js', '/js/core/praytimes.js', '/js/core/hijri.js',
-  '/js/core/content.js', '/js/core/scoring.js', '/manifest.webmanifest', '/icons/icon-192.png'];
+  '/js/core/content.js', '/js/core/amaal-data.js', '/js/amaal.js', '/js/core/scoring.js', '/manifest.webmanifest', '/icons/icon-192.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

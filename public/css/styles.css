@@ -193,3 +193,50 @@ body[data-theme="adult"] .saying .q, body[data-theme="teen"] .saying .q { font-f
 .err { color: var(--bad); font-size: 14px; margin-top: 10px; font-weight: 600; }
 .sep { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .kbd { font-family: ui-monospace, Menlo, monospace; background: var(--chip); padding: 2px 8px; border-radius: 6px; font-weight: 700; letter-spacing: .05em; }
+
+/* ---------- Amaal tab ---------- */
+.am-card { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; border: 0; color: var(--ink); font: inherit; }
+.am-card b { font-family: var(--display); font-size: 17px; }
+.am-ic { font-size: 30px; width: 44px; text-align: center; flex: none; }
+.am-bar { margin: 8px 0 4px; height: 8px; }
+.am .seg button { font-size: 13px; }
+.am-hero .greet { font-size: 26px; line-height: 1.15; }
+.am-stars { display: flex; flex-wrap: wrap; gap: 2px; margin: 12px 0 4px; }
+.am-stars button { background: none; border: 0; color: rgba(255,255,255,.45); font-size: 24px; line-height: 1; padding: 2px; min-width: 28px; min-height: 32px; }
+.am-stars button.on { color: #fde047; text-shadow: 0 0 8px rgba(253,224,71,.6); }
+.am-stars button.cur { outline: 2px solid rgba(255,255,255,.7); border-radius: 8px; }
+.am-kid { background: var(--chip); border-radius: var(--radius-sm); padding: 10px 12px; margin: 10px 0 0; }
+.am-need { margin: 4px 0 0; padding-left: 20px; }
+.am-step { border: 2px solid var(--brand-2); scroll-margin-top: 12px; }
+.am-step.done { border-color: var(--accent); }
+.am-when { margin-top: 12px; font-weight: 700; color: var(--brand); font-size: 14px; }
+.am-do { font-size: 24px; line-height: 1.2; margin-top: 4px; }
+.am-how { margin: 8px 0 0; line-height: 1.55; }
+.am-then { margin: 12px 0 0; font-weight: 600; }
+.am-read { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px; margin-top: 12px; }
+.am-rname { font-weight: 800; font-family: var(--display); font-size: 17px; }
+.am-about { margin: 6px 0 0; font-size: 15px; color: var(--muted); line-height: 1.5; }
+.am-lbl { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-top: 12px; }
+.am-ar { font-size: 26px; line-height: 2; text-align: right; margin-top: 4px; color: var(--ink); }
+.am-tr { margin: 4px 0 0; font-style: italic; line-height: 1.55; }
+.am-en { margin: 4px 0 0; line-height: 1.55; }
+.am-count { display: flex; gap: 14px; align-items: center; margin-top: 14px; background: var(--card); border-radius: var(--radius-sm); padding: 10px; }
+.am-tap { width: 84px; height: 84px; flex: none; border-radius: 50%; border: 0; background: radial-gradient(circle at 35% 30%, #fde68a, var(--accent) 60%, #b7791f); color: #1f1600; font-family: var(--display); font-weight: 800; font-size: 26px; box-shadow: 0 5px 0 #92400e; touch-action: manipulation; }
+.am-tap:active { transform: translateY(3px); box-shadow: 0 2px 0 #92400e; }
+.am-tap.full { background: var(--good); color: #fff; box-shadow: 0 5px 0 #14532d; }
+.am-now { font-family: 'Amiri', var(--font); font-size: 17px; font-weight: 700; }
+.am-yts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.am-yt { text-decoration: none; text-align: left; }
+.am details { margin-top: 10px; background: var(--chip); border-radius: var(--radius-sm); }
+.am summary { padding: 12px; font-weight: 700; cursor: pointer; min-height: 44px; }
+.am details p { margin: 0; padding: 0 12px 12px; line-height: 1.5; }
+.am-li { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 0; color: var(--ink); font: inherit; }
+.am-li:first-of-type { border-top: 0; }
+.am-li b { display: block; font-size: 15px; }
+.am-li.cur b { color: var(--brand); }
+.am-n { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--chip); font-weight: 800; font-size: 14px; }
+.am-li.done .am-n { background: var(--accent); color: #1f1600; }
+.am-src { margin: 4px 0 0; padding-left: 20px; font-size: 14px; }
+.am-src li { margin: 4px 0; }
+.am-today .am-ic { font-size: 26px; width: 34px; }
+@media (prefers-reduced-motion: reduce) { .am-tap:active { transform: none; } }

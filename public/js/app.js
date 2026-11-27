@@ -3,6 +3,7 @@ import * as PT from './core/praytimes.js';
 import * as HJ from './core/hijri.js';
 import * as C from './core/content.js';
 import * as S from './core/scoring.js';
+import * as AM from './amaal.js';
 
 // ---------- storage & state ----------
 const ls = {
@@ -260,6 +261,7 @@ function todayView() {
       <div class="stat"><b>🔥 ${stats.current}</b><span>day streak</span></div>
       <div class="stat"><b>${stats.badges.length}</b><span>badges</span></div>
     </div>
+    ${AM.todayCard(h, HJ.toHijri(PT.addDays(d, 1), adj()), new Date(Date.UTC(PT.parseKey(d).y, PT.parseKey(d).m - 1, PT.parseKey(d).d)).getUTCDay())}
     <div class="card">${rows}<p class="hint">Sunrise ${t(times.sunrise)} · Midnight (Jafari) ${t(times.midnight)} · ${esc(f.loc.label)}</p></div>
     ${familyTodayCard()}
     <div class="card"><h3>✨ Wisdom of the Ahlulbayt (as)</h3>
@@ -395,7 +397,7 @@ function calendarView() {
     <div class="card">${items.slice(0, 24).map(e => {
       const days = HJ.daysBetween(d, e.key);
       return `<div class="ev"><div class="when"><b>${PT.parseKey(e.key).d}</b><span>${fmtDate(e.key, { month: 'short' })}</span></div>
-      <div class="grow"><b>${icon[e.t]} ${esc(e.name)}</b><div class="small muted">${e.hd} ${HJ.HIJRI_MONTHS[e.hm - 1]} ${e.hy} · ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}</div></div></div>`;
+      <div class="grow"><b>${icon[e.t]} ${esc(e.name)}</b><div class="small muted">${e.hd} ${HJ.HIJRI_MONTHS[e.hm - 1]} ${e.hy} · ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}</div>${AM.calendarLink(e.hm, e.hd)}</div></div>`;
     }).join('')}</div></div>`;
 }
 
@@ -494,7 +496,7 @@ function showSaying() {
 
 // ---------- main render ----------
 function nav() {
-  const tabs = [['today', '🕌', 'Today'], ['league', '🏆', 'League'], ['report', '📊', 'Reports'], ['rewards', '🎁', 'Rewards'], ['calendar', '🌙', 'Calendar'], ['family', '👪', 'Family']];
+  const tabs = [['today', '🕌', 'Today'], ['league', '🏆', 'League'], ['report', '📊', 'Reports'], ['rewards', '🎁', 'Rewards'], ['amaal', '🤲', 'Amaal'], ['calendar', '🌙', 'Calendar'], ['family', '👪', 'Family']];
   return `<nav class="tabs"><div class="in">${tabs.map(([k, i, l]) => `<button class="${state.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}"><span class="ti">${i}</span>${l}</button>`).join('')}</div></nav>`;
 }
 function render() {
@@ -504,7 +506,7 @@ function render() {
     return;
   }
   if (!me()) { $app.innerHTML = pickerView(); return; }
-  const views = { today: todayView, league: leagueView, report: reportView, rewards: rewardsView, calendar: calendarView, family: familyView };
+  const views = { today: todayView, league: leagueView, report: reportView, rewards: rewardsView, calendar: calendarView, family: familyView, amaal: AM.view };
   $app.innerHTML = (views[state.tab] || todayView)() + nav();
   syncMeta();
   if ((fam().ack?.[state.me] !== todayKey()) && !sheetOpen()) showSaying();
@@ -619,6 +621,8 @@ const handlers = {
   testpush: () => run(async () => { const r = await act('testPush'); toast(r.results?.length ? 'Test sent — check your notifications' : 'No subscription on this phone yet'); }),
   testemail: () => run(async () => { const r = await act('testEmail'); toast(r.result === 'no-key' ? 'Email isn\'t set up on the server yet' : r.result === 'no-recipients' ? 'Add a parent email first (Edit)' : r.result === 200 ? 'Email sent ✓' : 'Email service replied ' + r.result); })
 };
+Object.assign(handlers, AM.handlers);
+AM.init({ ls, esc, toast, confetti, me: () => state.me, render, setTab: t => { state.tab = t; } });
 const confirmBox = msg => window.confirm(msg);
 async function run(fn) {
   try { await fn(); render(); } catch (e) {
