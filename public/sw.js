@@ -1,5 +1,5 @@
 // Salat Stars service worker: offline shell + prayer notifications.
-const CACHE = 'salat-stars-v3';
+const CACHE = 'salat-stars-v4';
 const SHELL = ['/', '/index.html', '/css/styles.css', '/js/app.js', '/js/core/praytimes.js', '/js/core/hijri.js',
   '/js/core/content.js', '/js/core/amaal-data.js', '/js/core/namaz-walk.js', '/js/amaal.js', '/js/core/scoring.js', '/manifest.webmanifest', '/icons/icon-192.png'];
 

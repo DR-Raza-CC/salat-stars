@@ -75,10 +75,31 @@ async function refresh() {
   } catch (e) { /* offline: keep cached copy */ }
 }
 async function act(type, extra = {}) {
-  const body = { type, actor: state.me, pin: state.pin, ...extra };
-  const d = await api('action', body);
+  const send = () => api('action', { type, actor: state.me, pin: state.pin, ...extra });
+  let d;
+  try { d = await send(); }
+  catch (e) {
+    // PIN forgotten (app was closed and reopened) or wrong: ask for it, then try once more
+    if (!/parent PIN/i.test(e.message) || !isParent()) throw e;
+    state.pin = null; ss.set('pin', null);
+    await askPin('Enter your parent PIN to continue.');
+    d = await send();
+  }
   if (d.fam) setFam(d.fam);
   return d;
+}
+
+// Asks a parent for their PIN; resolves once it has been checked by the server.
+let pinWaiter = null;
+function askPin(message) {
+  return new Promise((resolve, reject) => {
+    pinWaiter = { resolve, reject };
+    openSheet(`<h2>🔒 Parent PIN</h2><p class="muted">${esc(message)}</p>
+      <form data-form="relock"><input name="pin" type="password" inputmode="numeric" autocomplete="off" required>
+      <div class="err" id="err"></div><button class="btn block" style="margin-top:14px">Continue</button>
+      <button type="button" class="btn block ghost" style="margin-top:8px" data-act="pincancel">Not now</button></form>`, { middle: true, locked: true });
+    setTimeout(() => document.querySelector('[data-form="relock"] [name=pin]')?.focus(), 50);
+  });
 }
 function signOut() {
   state.token = null; state.fam = null; state.me = null; state.pin = null;
@@ -509,6 +530,12 @@ function render() {
   const views = { today: todayView, league: leagueView, report: reportView, rewards: rewardsView, calendar: calendarView, family: familyView, amaal: AM.view };
   $app.innerHTML = (views[state.tab] || todayView)() + nav();
   syncMeta();
+  // Reopened as a parent with a PIN: ask for it once so parent controls work straight away
+  if (isParent() && me().hasPin && !state.pin && !state.pinAsked && !sheetOpen()) {
+    state.pinAsked = true;
+    askPin(`Welcome back, ${me().name.split(' ')[0]}. Enter your parent PIN to use parent controls.`).then(() => render()).catch(() => render());
+    return;
+  }
   if ((fam().ack?.[state.me] !== todayKey()) && !sheetOpen()) showSaying();
 }
 function syncMeta() {
@@ -523,6 +550,7 @@ const handlers = {
   rp: el => { state.reportPeriod = el.dataset.p; render(); },
   rm: el => { state.reportMember = el.dataset.id; render(); },
   signout: () => { if (confirmBox('Sign out of Salat Stars on this phone?')) signOut(); },
+  pincancel: () => { closeSheet(); const w = pinWaiter; pinWaiter = null; w?.reject(new Error('Parent PIN needed for that.')); },
   switch: () => { state.me = null; ls.del('me'); state.pin = null; ss.set('pin', null); render(); },
   pick: el => {
     const m = fam().members.find(x => x.id === el.dataset.id);
@@ -660,6 +688,13 @@ const forms = {
     state.pin = fd.get('pin'); ss.set('pin', state.pin);
     choose(d.me); state.tab = 'family';
     toast('Family created! Now add everyone 👪');
+  },
+  async relock(fd) {
+    const pin = fd.get('pin');
+    await api('checkPin', { actor: state.me, pin });
+    state.pin = pin; ss.set('pin', pin);
+    closeSheet();
+    const w = pinWaiter; pinWaiter = null; w?.resolve(pin);
   },
   async pin(fd) {
     const id = fd.get('id'), pin = fd.get('pin');
