@@ -251,7 +251,10 @@ function todayView() {
   const banners = [];
   for (const e of events) banners.push(`<div class="banner">${e.t === 'martyrdom' ? '🖤' : e.t === 'eid' ? '🎉' : e.t === 'birth' ? '🌸' : '📅'} ${esc(e.name)}</div>`);
   if (ram) banners.push(`<div class="banner">🌙 Ramadhan · Suhoor ends (imsak) <b>${t(S.windowsFor(f, PT.addDays(d, 1)).times.imsak)}</b> tomorrow · Iftar <b>${t(times.maghrib)}</b></div>`);
-  else if (mourning && !events.length) banners.push(`<div class="banner">🖤 Days of mourning for Imam Husain (as)</div>`);
+  const mult = S.multiplier(f, m, d);
+  if (mult > 1) { const per = S.periodsOf(f).find(x => d >= x.start && d <= x.end); banners.push(`<div class="banner">✨ <b>Double points</b> today${per?.name ? ' · ' + esc(per.name) : ''} — until ${fmtDate(per.end)}</div>`); }
+  if (S.schoolApplies(f, m, d, 'dhuhr')) banners.push(`<div class="banner">🏫 School day: Dhuhr &amp; Asr at school = ${S.SCHOOL_POINTS.school} points each</div>`);
+  if (mourning && !events.length && !ram) banners.push(`<div class="banner">🖤 Days of mourning for Imam Husain (as)</div>`);
 
   const rows = PT.PRAYERS.map(p => {
     const date = prayerDateFor(p);
@@ -262,7 +265,7 @@ function todayView() {
       const blocked = (p === 'asr' && !f.log?.[date]?.dhuhr?.[m.id]) || (p === 'isha' && !f.log?.[date]?.maghrib?.[m.id]);
       right = blocked ? `<span class="chip">After ${p === 'asr' ? 'Dhuhr' : 'Maghrib'}</span>` : `<button class="btn small" data-act="pray" data-p="${p}" data-d="${date}">${c.pray}</button>`;
     } else if (st.status === 'prayed') {
-      const medal = ['🥇', '🥈', '🥉'][st.rank.place - 1] || '✅';
+      const medal = st.where ? st.where === 'school' ? '🏫' : '🏠' : ['🥇', '🥈', '🥉'][st.rank.place - 1] || '✅';
       right = `<span class="chip good">${medal} +${st.points}</span>`;
     } else if (st.status === 'upcoming') right = `<span class="chip">${t(w.start)}</span>`;
     else if (st.status === 'excused') right = `<span class="chip info">Excused</span>`;
@@ -311,7 +314,7 @@ function familyTodayCard() {
     const dots = PT.PRAYERS.map(p => {
       const st = S.prayerStatus(f, r.member, prayerDateFor(p), p, now());
       let cls = st.status, label = '';
-      if (st.status === 'prayed') label = st.rank.place;
+      if (st.status === 'prayed') label = st.where === 'school' ? '🏫' : st.where ? '🏠' : st.rank.place;
       if (st.status === 'excused' && !parent && r.member.id !== state.me) { cls = ''; }
       if (st.status === 'excused' && (parent || r.member.id === state.me)) label = 'E';
       if (st.status === 'missed') label = '✕';
@@ -488,6 +491,11 @@ function settingsCard() {
     <p class="hint">Pick the option that matches today's date at your mosque.</p>
     <label>New family password (optional)</label><input name="password" type="password" minlength="6" autocomplete="new-password">
     <button class="btn block" style="margin-top:14px">Save settings</button></form>
+    <hr class="sep"><b class="small">School holidays</b><p class="hint" style="margin-top:2px">No school-day bonus on these dates. Pre-filled from Harrow council's 2026–27 term dates — check them against the school's letters.</p>
+    ${S.holidaysOf(f).map((h, i) => `<div class="row between small" style="padding:4px 0"><span>${esc(h.name)} · ${fmtDate(h.start)} – ${fmtDate(h.end)}</span><button type="button" class="linkbtn small" data-act="delrange" data-kind="schoolHolidays" data-i="${i}">Remove</button></div>`).join('') || '<p class="hint">None</p>'}
+    <hr class="sep"><b class="small">Bonus points periods</b>
+    ${S.periodsOf(f).map((p, i) => `<div class="row between small" style="padding:4px 0"><span>✨ ×${p.x} ${esc(p.name)} · ${fmtDate(p.start)} – ${fmtDate(p.end)} · ${p.who === 'all' ? 'everyone' : 'school-bonus children'}</span><button type="button" class="linkbtn small" data-act="delrange" data-kind="bonusPeriods" data-i="${i}">Remove</button></div>`).join('') || '<p class="hint">None</p>'}
+    <button type="button" class="btn small ghost" style="margin-top:6px" data-act="addrange">＋ Add a holiday or bonus period</button>
     <hr class="sep"><b class="small">Weekly email report</b><p class="hint">Sent on Sundays at 7pm to parents with an email address (add it under Edit). Needs the email key set up on the server.</p>
     <button class="btn small ghost" data-act="testemail">Send a test email now</button>
     <hr class="sep"><b class="small">Start fresh</b><p class="hint">Clears everyone's points, streaks, badges and missed prayers from before now. Prayers still open now keep counting. Family, rewards and settings stay.${f.freshStartAt ? ` Last fresh start: ${new Date(f.freshStartAt).toLocaleString('en-GB', { timeZone: tz(), dateStyle: 'medium', timeStyle: 'short' })}.` : ''}</p>
@@ -505,6 +513,8 @@ function memberForm(m = {}) {
     <label>Parent PIN ${editing ? '(leave blank to keep)' : '(parents only)'}</label><input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}">
     <label>Email (parents, for weekly report)</label><input name="email" type="email" value="${esc(m.email || '')}">
     <label>Look</label><select name="theme">${[['auto', 'Automatic by age'], ['kids', 'Kids (8–11)'], ['tween', 'Tween (12–15)'], ['teen', 'Teen (16+)'], ['adult', 'Adult']].map(([k, l]) => `<option value="${k}" ${(m.theme || 'auto') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <label>School-day bonus (Dhuhr &amp; Asr)</label><select name="school">${[['auto', 'Automatic — on for secondary-school age (11–17)'], ['on', 'On'], ['off', 'Off']].map(([k, l]) => `<option value="${k}" ${(m.school || 'auto') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <p class="hint">On Monday–Friday (not holidays): ${S.SCHOOL_POINTS.school} points for praying at school, ${S.SCHOOL_POINTS.home} for praying as soon as they get home, ${S.SCHOOL_POINTS.later} for later. Extras still add on top.</p>
     <label>Minus point for a missed salat</label><select name="penalties">${[['auto', 'Automatic — only once salat is wajib'], ['on', 'Always'], ['off', 'Never']].map(([k, l]) => `<option value="${k}" ${(m.penalties || 'auto') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <label>Profile photo</label>
     <div class="row"><span class="avatar lg" id="photoPreview">${m.id ? avatarOf(m) : '📷'}</span>
@@ -636,6 +646,10 @@ const handlers = {
     const p = el.dataset.p, date = el.dataset.d, kid = theme() === 'kids';
     openSheet(`<h2>${ICON[p]} ${PT.PRAYER_NAMES[p]}</h2><p class="muted">${kid ? 'Did you do any of these too? Each one is +1 ⭐' : 'Extras (+1 each)'}</p>
       <form data-form="pray"><input type="hidden" name="p" value="${p}"><input type="hidden" name="d" value="${date}">
+      ${S.schoolApplies(fam(), me(), date, p) ? `<p style="margin:4px 0 0"><b>Where did you pray?</b></p>
+        ${Object.entries(S.SCHOOL_LABELS).map(([k, l], i) => `<label class="check"><input type="radio" name="where" value="${k}" ${i === 0 ? 'checked' : ''}> ${l} <span class="chip" style="margin-left:auto">${S.SCHOOL_POINTS[k]} pts</span></label>`).join('')}
+        <label class="check"><input type="radio" name="where" value=""> 👨‍👩‍👧 With the family (normal points)</label>
+        <p style="margin:12px 0 0"><b>Extras</b></p>` : ''}
       ${C.EXTRAS.map(x => `<label class="check"><input type="checkbox" name="${x.id}"> ${x.icon} ${x.label}</label>`).join('')}
       <label class="check"><input type="checkbox" name="jamaat"> 🤝 Prayed in jamaat with family (+${C.JAMAAT_BONUS})</label>
       <div class="err" id="err"></div><button class="btn block" style="margin-top:16px">${copy().pray}</button></form>`);
@@ -679,6 +693,17 @@ const handlers = {
     else { state.installSnoozed = true; closeSheet(); }
     render();
   },
+  addrange: () => openSheet(`<h2>Add dates</h2><form data-form="range">
+      <label>Type</label><select name="kind"><option value="schoolHolidays">School holiday (no school-day bonus)</option><option value="bonusPeriods">Double points period</option></select>
+      <label>Name</label><input name="name" placeholder="e.g. Easter holidays" required>
+      <div class="row"><div class="grow"><label>From</label><input name="start" type="date" required></div><div class="grow"><label>To</label><input name="end" type="date" required></div></div>
+      <label>Double points for (bonus periods only)</label><select name="who"><option value="school">School-bonus children</option><option value="all">Everyone</option></select>
+      <div class="err" id="err"></div><button class="btn block" style="margin-top:16px">Add</button></form>`),
+  delrange: el => run(async () => {
+    const kind = el.dataset.kind, list = [...(kind === 'schoolHolidays' ? S.holidaysOf(fam()) : S.periodsOf(fam()))];
+    list.splice(+el.dataset.i, 1);
+    await act('settings', { settings: { [kind]: list } }); toast('Removed');
+  }),
   nudgelater: el => { state.snoozed.add(`${el.dataset.d}|${el.dataset.p}`); closeSheet(); render(); },
   fix: el => {
     const { d, p, m } = el.dataset, f = fam(), target = f.members.find(x => x.id === m);
@@ -804,13 +829,14 @@ const forms = {
   async pray(fd) {
     const p = fd.get('p'), date = fd.get('d');
     const extras = Object.fromEntries(C.EXTRAS.map(x => [x.id, fd.get(x.id) === 'on']));
-    await act('log', { prayer: p, date, extras, jamaat: fd.get('jamaat') === 'on' });
+    await act('log', { prayer: p, date, extras, jamaat: fd.get('jamaat') === 'on', where: fd.get('where') || undefined });
     const st = S.prayerStatus(fam(), me(), date, p, now());
     const place = st.rank?.place || 1;
     const kid = theme() === 'kids';
-    openSheet(`<div class="celebrate"><div class="big">${['🥇', '🥈', '🥉'][place - 1] || '🌟'}</div>
-      <h2>${copy().done}</h2><div class="pts">+${st.points}</div>
-      <p class="muted">${place === 1 ? (kid ? 'You were FIRST! Amazing! 🎉' : 'First in the family') : `${['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'][place] || place + 'th'} in the family`} · ${PT.PRAYER_NAMES[p]}</p>
+    const whereText = st.where === 'school' ? (kid ? 'Prayed at school — amazing! 🏫' : 'Prayed at school 🏫') : st.where === 'home' ? 'Prayed as soon as you got home 🏠' : st.where === 'later' ? 'Prayed at home' : '';
+    openSheet(`<div class="celebrate"><div class="big">${st.where === 'school' ? '🏫' : st.where ? '🏠' : ['🥇', '🥈', '🥉'][place - 1] || '🌟'}</div>
+      <h2>${copy().done}</h2><div class="pts">+${st.points}</div>${st.mult > 1 ? `<p><span class="chip good">✨ Double points!</span></p>` : ''}
+      <p class="muted">${whereText ? whereText : place === 1 ? (kid ? 'You were FIRST! Amazing! 🎉' : 'First in the family') : `${['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'][place] || place + 'th'} in the family`} · ${PT.PRAYER_NAMES[p]}</p>
       <a class="btn block gold" style="margin-top:12px" href="${C.ZAHRA_TRUST_URL}" target="_blank" rel="noopener">💚 Give sadaqa · The Zahra Trust</a>
       <button class="btn block ghost" style="margin-top:8px" data-act="close">Done</button></div>`);
     confetti();
@@ -821,7 +847,7 @@ const forms = {
     closeSheet(); toast('Saved');
   },
   async member(fd) {
-    const member = { name: fd.get('name'), dob: fd.get('dob'), sex: fd.get('sex'), role: fd.get('role'), email: fd.get('email'), theme: fd.get('theme'), penalties: fd.get('penalties'), afterMaghrib: fd.get('afterMaghrib') === 'on' };
+    const member = { name: fd.get('name'), dob: fd.get('dob'), sex: fd.get('sex'), role: fd.get('role'), email: fd.get('email'), theme: fd.get('theme'), penalties: fd.get('penalties'), afterMaghrib: fd.get('afterMaghrib') === 'on', school: fd.get('school') || 'auto' };
     if (fd.get('avatar')) member.avatar = fd.get('avatar');
     if (fd.get('pin')) member.pin = fd.get('pin');
     if (member.role === 'parent' && !fd.get('id') && !member.pin) throw new Error('Parents need a PIN.');
@@ -836,6 +862,15 @@ const forms = {
   async reward(fd) {
     await act('addReward', { title: fd.get('title'), points: +fd.get('points'), memberId: fd.get('memberId') || null });
     closeSheet(); toast('Reward added 🎁');
+  },
+  async range(fd) {
+    const kind = fd.get('kind'), start = fd.get('start'), end = fd.get('end');
+    if (end < start) throw new Error('"To" must be on or after "From".');
+    const list = [...(kind === 'schoolHolidays' ? S.holidaysOf(fam()) : S.periodsOf(fam()))];
+    list.push(kind === 'schoolHolidays' ? { start, end, name: fd.get('name') } : { start, end, name: fd.get('name'), x: 2, who: fd.get('who') });
+    list.sort((a, b) => a.start < b.start ? -1 : 1);
+    await act('settings', { settings: { [kind]: list } });
+    closeSheet(); toast('Added');
   },
   async settings(fd) {
     const s = { name: fd.get('name'), hijriAdj: +fd.get('hijriAdj') };

@@ -21,6 +21,47 @@ export function windowsFor(fam, date) {
   return winCache.get(k);
 }
 
+// ---------- School-day bonus and bonus periods ----------
+// On school days, members with the school bonus get flat points for Dhuhr and Asr instead of ranking points.
+export const SCHOOL_POINTS = { school: 15, home: 2, later: 1 };
+export const SCHOOL_LABELS = { school: '🏫 Prayed at school', home: '🏠 Prayed as soon as I got home', later: '🕐 Prayed later at home' };
+// Harrow school holidays 2026-27 (harrow.gov.uk); parents can edit these in Settings.
+export const DEFAULT_HOLIDAYS = [
+  { start: '2026-12-19', end: '2027-01-03', name: 'Christmas holidays' },
+  { start: '2027-02-15', end: '2027-02-19', name: 'February half term' }
+];
+// Double points for the school-bonus children over the Christmas holidays.
+export const DEFAULT_PERIODS = [{ start: '2026-12-18', end: '2027-01-03', x: 2, who: 'school', name: 'Christmas double points' }];
+export const holidaysOf = fam => fam.schoolHolidays ?? DEFAULT_HOLIDAYS;
+export const periodsOf = fam => fam.bonusPeriods ?? DEFAULT_PERIODS;
+
+/** School bonus is on for a member: their setting, or automatically for children aged 11+ (secondary school). */
+export function schoolOn(member, todayKey) {
+  if (member.school === 'on') return true;
+  if (member.school === 'off' || member.role === 'parent' || !member.dob) return false;
+  const [by, bm, bd] = member.dob.split('-').map(Number), [ty, tm, td] = todayKey.split('-').map(Number);
+  let age = ty - by; if (tm < bm || (tm === bm && td < bd)) age--;
+  return age >= 11 && age < 18;
+}
+export function isSchoolDay(fam, date) {
+  const [y, m, d] = date.split('-').map(Number);
+  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  if (wd === 0 || wd === 6) return false;
+  return !holidaysOf(fam).some(h => date >= h.start && date <= h.end);
+}
+export const schoolApplies = (fam, member, date, prayer) =>
+  (prayer === 'dhuhr' || prayer === 'asr') && schoolOn(member, date) && isSchoolDay(fam, date);
+/** Points multiplier for a member on a date (e.g. 2 = double points). */
+export function multiplier(fam, member, date) {
+  for (const p of periodsOf(fam)) {
+    if (date < p.start || date > p.end) continue;
+    if (p.who === 'school' && !schoolOn(member, date)) continue;
+    if (Array.isArray(p.who) && !p.who.includes(member.id)) continue;
+    return Math.max(1, +p.x || 2);
+  }
+  return 1;
+}
+
 /** Should missed prayers cost -1 for this member on this date? */
 export function penaltiesApply(fam, member, date) {
   const mode = member.penalties || 'auto';
@@ -38,7 +79,7 @@ export function penaltiesApply(fam, member, date) {
  */
 export function rankPoints(fam, date, prayer) {
   const entries = Object.entries(fam.log?.[date]?.[prayer] || {})
-    .filter(([mid, e]) => !e.late)
+    .filter(([mid, e]) => !e.late && !e.where)
     .map(([mid, e]) => ({ mid, minute: Math.floor(new Date(e.t).getTime() / 60000) }))
     .sort((a, b) => a.minute - b.minute);
   const N = Math.max(fam.members.length, 1);
@@ -63,10 +104,17 @@ export function prayerStatus(fam, member, date, prayer, now = new Date()) {
   const entry = fam.log?.[date]?.[prayer]?.[member.id];
   const key = `${date}|${prayer}|${member.id}`;
   if (entry && !entry.late) {
-    const rank = rankPoints(fam, date, prayer)[member.id] || { place: 0, points: 1 };
+    const mult = multiplier(fam, member, date);
     const extras = EXTRAS.filter(x => entry.extras?.[x.id]).length;
+    if (entry.where && SCHOOL_POINTS[entry.where]) {
+      // School-day Dhuhr/Asr: flat points, no family ranking; jamaat bonus only when prayed at home
+      const jam = entry.jamaat && entry.where !== 'school' ? JAMAAT_BONUS : 0;
+      const base = SCHOOL_POINTS[entry.where];
+      return { status: 'prayed', points: (base + extras + jam) * mult, rank: { place: 0, points: base }, where: entry.where, mult, extras, jamaat: !!jam, t: entry.t };
+    }
+    const rank = rankPoints(fam, date, prayer)[member.id] || { place: 0, points: 1 };
     const jam = entry.jamaat ? JAMAAT_BONUS : 0;
-    return { status: 'prayed', points: rank.points + extras + jam, rank, extras, jamaat: !!entry.jamaat, t: entry.t };
+    return { status: 'prayed', points: (rank.points + extras + jam) * mult, rank, mult, extras, jamaat: !!entry.jamaat, t: entry.t };
   }
   if (entry && entry.late) return { status: 'late', points: 0, t: entry.t };
   if (fam.excused?.[date]?.[member.id]?.[prayer]) return { status: 'excused', points: 0 };

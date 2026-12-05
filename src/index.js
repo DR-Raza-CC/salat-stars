@@ -1,6 +1,6 @@
 // Salat Stars — Cloudflare Worker: API + static app + scheduled push notifications + weekly email.
 import { PRAYERS, PRAYER_NAMES, localYMD, ymdKey, addDays, fmtTime } from '../public/js/core/praytimes.js';
-import { windowsFor, prayerStatus, league, summary, dateRange } from '../public/js/core/scoring.js';
+import { windowsFor, prayerStatus, league, summary, dateRange, schoolApplies, SCHOOL_POINTS } from '../public/js/core/scoring.js';
 import { toHijri, hijriLabel } from '../public/js/core/hijri.js';
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
@@ -214,6 +214,7 @@ async function action(env, fam, body, origin) {
       fam.log[date][body.prayer][m.id] = {
         t: prev?.t || now.toISOString(), // server time decides who was first
         extras: body.extras || {}, jamaat: !!body.jamaat,
+        ...(SCHOOL_POINTS[body.where] && schoolApplies(fam, m, date, body.prayer) ? { where: body.where } : {}),
         ...(t === 'logFor' && body.late ? { late: true } : {})
       };
       break;
@@ -260,14 +261,14 @@ async function action(env, fam, body, origin) {
     case 'addMember': {
       const m = body.member || {};
       if (!m.name) return bad('Name required');
-      const nm = { id: rid(), name: m.name.trim(), dob: m.dob || '', sex: m.sex === 'f' ? 'f' : 'm', role: m.role === 'parent' ? 'parent' : 'child', joined: today, joinedAt: now.toISOString(), penalties: m.penalties || 'auto', theme: m.theme || 'auto', afterMaghrib: !!m.afterMaghrib, avatar: m.avatar || '', email: m.email || '' };
+      const nm = { id: rid(), name: m.name.trim(), dob: m.dob || '', sex: m.sex === 'f' ? 'f' : 'm', role: m.role === 'parent' ? 'parent' : 'child', joined: today, joinedAt: now.toISOString(), penalties: m.penalties || 'auto', theme: m.theme || 'auto', afterMaghrib: !!m.afterMaghrib, avatar: m.avatar || '', email: m.email || '', school: m.school || 'auto' };
       if (nm.role === 'parent' && m.pin) nm.pinHash = await hashSecret(String(m.pin), fam.code + nm.id);
       fam.members.push(nm);
       break;
     }
     case 'updateMember': {
       const m = member(body.member?.id); if (!m) return bad('Unknown member');
-      for (const f of ['name', 'dob', 'sex', 'role', 'penalties', 'theme', 'afterMaghrib', 'avatar', 'email']) if (f in body.member) m[f] = body.member[f];
+      for (const f of ['name', 'dob', 'sex', 'role', 'penalties', 'theme', 'afterMaghrib', 'avatar', 'email', 'school']) if (f in body.member) m[f] = body.member[f];
       if (body.member.pin) m.pinHash = await hashSecret(String(body.member.pin), fam.code + m.id);
       break;
     }
@@ -285,6 +286,11 @@ async function action(env, fam, body, origin) {
       if (s.loc) fam.loc = { ...fam.loc, ...s.loc };
       if ('hijriAdj' in s) fam.hijriAdj = Math.max(-3, Math.min(3, +s.hijriAdj || 0));
       if (s.password) { fam.salt = rid() + rid(); fam.passHash = await hashSecret(s.password, fam.salt); }
+      const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+      if (Array.isArray(s.schoolHolidays)) fam.schoolHolidays = s.schoolHolidays.filter(h => isDate(h.start) && isDate(h.end) && h.start <= h.end).slice(0, 40)
+        .map(h => ({ start: h.start, end: h.end, name: String(h.name || 'Holiday').slice(0, 60) }));
+      if (Array.isArray(s.bonusPeriods)) fam.bonusPeriods = s.bonusPeriods.filter(p => isDate(p.start) && isDate(p.end) && p.start <= p.end).slice(0, 40)
+        .map(p => ({ start: p.start, end: p.end, x: Math.min(5, Math.max(2, +p.x || 2)), who: p.who === 'all' ? 'all' : 'school', name: String(p.name || 'Bonus points').slice(0, 60) }));
       break;
     }
     case 'setPhoto': {
