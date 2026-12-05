@@ -536,7 +536,32 @@ function render() {
     askPin(`Welcome back, ${me().name.split(' ')[0]}. Enter your parent PIN to use parent controls.`).then(() => render()).catch(() => render());
     return;
   }
+  // During a prayer time this person hasn't marked yet, ask about it first
+  const due = !sheetOpen() && duePrayer();
+  if (due) { showPrayerNudge(due); return; }
   if ((fam().ack?.[state.me] !== todayKey()) && !sheetOpen()) showSaying();
+}
+
+// The first open prayer (in order) this person hasn't marked, unless they tapped "Not yet" this visit
+state.snoozed = new Set();
+function duePrayer() {
+  const f = fam(), m = me();
+  for (const p of PT.PRAYERS) {
+    const date = prayerDateFor(p);
+    if (state.snoozed.has(`${date}|${p}`)) continue;
+    const st = S.prayerStatus(f, m, date, p, now());
+    if (st.status === 'open') return { p, date, end: st.end };
+  }
+  return null;
+}
+function showPrayerNudge({ p, date, end }) {
+  const kid = theme() === 'kids', name = PT.PRAYER_NAMES[p];
+  openSheet(`<div class="celebrate"><div class="big">${ICON[p]}</div>
+    <h2>${kid ? `Time for ${name}! 🌟` : `It's ${name} time`}</h2>
+    <p class="muted">${kid ? 'Have you prayed yet?' : 'Have you prayed?'} Ends at ${t(end)} · ${dur(end - now())} left</p>
+    <button class="btn block" style="margin-top:12px" data-act="pray" data-p="${p}" data-d="${date}">${kid ? "Yes, I've prayed! 🙌" : "I've prayed ✓"}</button>
+    <button class="btn block ghost" style="margin-top:8px" data-act="nudgelater" data-p="${p}" data-d="${date}">Not yet</button>
+    <button class="linkbtn small" style="margin-top:8px" data-act="excuse" data-p="${p}" data-d="${date}" data-on="1">Excused (no points lost)</button></div>`, { middle: true, locked: true });
 }
 function syncMeta() {
   navigator.serviceWorker?.controller?.postMessage({ type: 'meta', meta: { c: fam().code, m: state.me } });
@@ -601,6 +626,7 @@ const handlers = {
     closeSheet(); toast(el.dataset.on === '1' ? 'Marked excused — no points lost' : 'Excused removed');
   }),
   close: () => { closeSheet(); render(); },
+  nudgelater: el => { state.snoozed.add(`${el.dataset.d}|${el.dataset.p}`); closeSheet(); render(); },
   fix: el => {
     const { d, p, m } = el.dataset, f = fam(), target = f.members.find(x => x.id === m);
     const st = S.prayerStatus(f, target, d, p, now());
