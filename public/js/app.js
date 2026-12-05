@@ -39,7 +39,10 @@ const firstName = m => esc((m?.name || '').split(' ')[0]);
 const t = d => PT.fmtTime(d, tz());
 const ICON = { fajr: '🌅', dhuhr: '☀️', asr: '🌤️', maghrib: '🌇', isha: '🌙' };
 const AVATARS = ['👦', '👧', '🧒', '👨', '👩', '🧔', '🧕', '👳', '👵', '👴', '🦁', '🐯', '🐼', '🦊', '🐱', '🦄', '🐢', '🦅', '⭐', '🌙'];
-const avatarOf = m => m.avatar || (m.role === 'parent' ? (m.sex === 'f' ? '🧕' : '🧔') : (m.sex === 'f' ? '👧' : '👦'));
+const emojiOf = m => m.avatar || (m.role === 'parent' ? (m.sex === 'f' ? '🧕' : '🧔') : (m.sex === 'f' ? '👧' : '👦'));
+const photoURL = m => `/api/photo?m=${encodeURIComponent(m.id)}&v=${m.photoV}&t=${encodeURIComponent(state.token || '')}`;
+// Profile picture if one was uploaded, otherwise the emoji avatar
+const avatarOf = m => m.photoV ? `<img class="pfp" src="${photoURL(m)}" alt="" loading="lazy">` : emojiOf(m);
 const fmtDate = (key, opts = { weekday: 'short', day: 'numeric', month: 'short' }) => {
   const { y, m, d } = PT.parseKey(key);
   return new Intl.DateTimeFormat('en-GB', { ...opts, timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d, 12)));
@@ -503,7 +506,12 @@ function memberForm(m = {}) {
     <label>Email (parents, for weekly report)</label><input name="email" type="email" value="${esc(m.email || '')}">
     <label>Look</label><select name="theme">${[['auto', 'Automatic by age'], ['kids', 'Kids (8–11)'], ['tween', 'Tween (12–15)'], ['teen', 'Teen (16+)'], ['adult', 'Adult']].map(([k, l]) => `<option value="${k}" ${(m.theme || 'auto') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <label>Minus point for a missed salat</label><select name="penalties">${[['auto', 'Automatic — only once salat is wajib'], ['on', 'Always'], ['off', 'Never']].map(([k, l]) => `<option value="${k}" ${(m.penalties || 'auto') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-    <label>Avatar</label><div class="row" style="flex-wrap:wrap;gap:6px">${AVATARS.map(a => `<label style="margin:0"><input type="radio" name="avatar" value="${a}" ${avatarOf(m) === a && m.avatar ? 'checked' : ''} style="display:none"><span class="avatar" data-av>${a}</span></label>`).join('')}</div>
+    <label>Profile photo</label>
+    <div class="row"><span class="avatar lg" id="photoPreview">${m.id ? avatarOf(m) : '📷'}</span>
+      <div class="grow"><input type="file" accept="image/*" id="photoFile" data-photo style="padding:8px">
+      ${m.photoV ? `<label class="check" style="margin-top:6px"><input type="checkbox" name="removePhoto"> Remove photo</label>` : ''}</div></div>
+    <p class="hint">Square photos look best. A photo replaces the emoji avatar.</p>
+    <label>Avatar (if no photo)</label><div class="row" style="flex-wrap:wrap;gap:6px">${AVATARS.map(a => `<label style="margin:0"><input type="radio" name="avatar" value="${a}" ${emojiOf(m) === a && m.avatar ? 'checked' : ''} style="display:none"><span class="avatar" data-av>${a}</span></label>`).join('')}</div>
     <div class="err" id="err"></div>
     <button class="btn block" style="margin-top:16px">${editing ? 'Save' : 'Add'}</button>
     ${editing && m.id !== state.me ? `<button type="button" class="btn block danger" style="margin-top:8px" data-act="delm" data-id="${m.id}">Remove from family</button>` : ''}
@@ -708,8 +716,8 @@ const handlers = {
   },
   delreward: el => run(() => act('removeReward', { id: el.dataset.id })),
   give: el => run(async () => { await act('giveReward', { id: el.dataset.id, memberId: el.dataset.m }); toast('Reward given 🎉'); confetti(); }),
-  addm: () => openSheet(memberForm()),
-  editm: el => openSheet(memberForm(fam().members.find(m => m.id === el.dataset.id))),
+  addm: () => { state.pendingPhoto = null; openSheet(memberForm()); },
+  editm: el => { state.pendingPhoto = null; openSheet(memberForm(fam().members.find(m => m.id === el.dataset.id))); },
   delm: el => { if (confirmBox('Remove this person and their scores from the family?')) run(async () => { await act('removeMember', { memberId: el.dataset.id }); closeSheet(); }); },
   pushon: () => run(enablePush),
   pushoff: () => run(async () => {
@@ -739,6 +747,26 @@ document.addEventListener('click', e => {
   if (!el) return;
   e.preventDefault();
   handlers[el.dataset.act]?.(el, e);
+});
+// Shrink a chosen photo to a 320×320 JPEG on the phone before uploading
+state.pendingPhoto = null;
+async function shrinkPhoto(file) {
+  const url = URL.createObjectURL(file);
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not read that image.')); i.src = url; });
+  const size = 320, cv = document.createElement('canvas'); cv.width = cv.height = size;
+  const side = Math.min(img.naturalWidth, img.naturalHeight);
+  const sx = (img.naturalWidth - side) / 2, sy = Math.max(0, (img.naturalHeight - side) / 2 - side * 0.08); // keep faces near the top
+  cv.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, size, size);
+  URL.revokeObjectURL(url);
+  return cv.toDataURL('image/jpeg', 0.85);
+}
+document.addEventListener('change', async e => {
+  if (e.target.matches('[data-photo]') && e.target.files?.[0]) {
+    try {
+      state.pendingPhoto = await shrinkPhoto(e.target.files[0]);
+      const pv = document.getElementById('photoPreview'); if (pv) pv.innerHTML = `<img class="pfp" src="${state.pendingPhoto}" alt="">`;
+    } catch (err) { toast(err.message); }
+  }
 });
 document.addEventListener('change', e => {
   if (e.target.name === 'avatar') document.querySelectorAll('[data-av]').forEach(a => a.style.outline = a.previousElementSibling.checked ? '3px solid var(--brand)' : '');
@@ -797,8 +825,12 @@ const forms = {
     if (fd.get('avatar')) member.avatar = fd.get('avatar');
     if (fd.get('pin')) member.pin = fd.get('pin');
     if (member.role === 'parent' && !fd.get('id') && !member.pin) throw new Error('Parents need a PIN.');
-    if (fd.get('id')) { member.id = fd.get('id'); await act('updateMember', { member }); }
-    else await act('addMember', { member });
+    let id = fd.get('id');
+    if (id) { member.id = id; await act('updateMember', { member }); }
+    else { const d = await act('addMember', { member }); id = d.fam?.members?.[d.fam.members.length - 1]?.id; }
+    if (id && state.pendingPhoto) await act('setPhoto', { memberId: id, data: state.pendingPhoto });
+    else if (id && fd.get('removePhoto') === 'on') await act('setPhoto', { memberId: id, remove: true });
+    state.pendingPhoto = null;
     closeSheet(); toast(fd.get('id') ? 'Saved' : `${member.name} added 🎉`);
   },
   async reward(fd) {

@@ -250,3 +250,7 @@ body[data-theme="adult"] .saying .q, body[data-theme="teen"] .saying .q { font-f
 .am-pos { display: flex; gap: 12px; align-items: center; }
 .am-posic { font-size: 44px; line-height: 1; flex: none; }
 .am-wstep .am-do { margin-top: 0; }
+
+/* Profile photos */
+.pfp { width: 1.5em; height: 1.5em; border-radius: 50%; object-fit: cover; vertical-align: middle; display: inline-block; }
+.avatar .pfp { width: 100%; height: 100%; }

@@ -33,7 +33,7 @@ async function makeToken(env, code) {
   return `${code}.${exp}.${await hmac(env, code + '.' + exp)}`;
 }
 async function checkToken(env, req) {
-  const t = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const t = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '') || new URL(req.url).searchParams.get('t') || '';
   const [code, exp, sig] = t.split('.');
   if (!code || !exp || !sig || Date.now() > +exp) return null;
   if (sig !== await hmac(env, code + '.' + exp)) return null;
@@ -185,7 +185,7 @@ async function requireParent(fam, body) {
   return null;
 }
 
-const PARENT_ACTIONS = new Set(['addMember', 'updateMember', 'removeMember', 'override', 'addReward', 'removeReward', 'giveReward', 'settings', 'logFor', 'qadhaFor', 'freshStart']);
+const PARENT_ACTIONS = new Set(['addMember', 'updateMember', 'removeMember', 'override', 'addReward', 'removeReward', 'giveReward', 'settings', 'logFor', 'qadhaFor', 'freshStart', 'setPhoto']);
 
 async function action(env, fam, body, origin) {
   const t = body.type;
@@ -287,6 +287,17 @@ async function action(env, fam, body, origin) {
       if (s.password) { fam.salt = rid() + rid(); fam.passHash = await hashSecret(s.password, fam.salt); }
       break;
     }
+    case 'setPhoto': {
+      // Profile photo: a small JPEG (resized on the phone) kept in its own KV entry
+      const m = member(body.memberId); if (!m) return bad('Unknown member');
+      const key = `photo:${fam.code}:${m.id}`;
+      if (body.remove) { await env.STARS.delete(key); delete m.photoV; break; }
+      const data = String(body.data || '');
+      if (!data.startsWith('data:image/jpeg;base64,') || data.length > 400000) return bad('Photo must be a JPEG under 300 KB.');
+      await env.STARS.put(key, data.slice('data:image/jpeg;base64,'.length));
+      m.photoV = Date.now();
+      break;
+    }
     case 'freshStart': {
       // Wipe all points history before now; keep members, rewards (not yet given) and settings.
       // Prayers still open now (e.g. today's Dhuhr) keep counting.
@@ -377,6 +388,11 @@ async function api(req, env, url) {
   const fam = await getFam(env, code);
   if (!fam) return bad('Family not found', 404);
 
+  if (path === '/photo') {
+    const b64 = await env.STARS.get(`photo:${code}:${url.searchParams.get('m')}`);
+    if (!b64) return bad('No photo', 404);
+    return new Response(Uint8Array.from(atob(b64), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=31536000' } });
+  }
   if (path === '/family') return json({ fam: publicFam(fam), now: new Date().toISOString() });
   if (path === '/checkPin') {
     const err = await requireParent(fam, body);
