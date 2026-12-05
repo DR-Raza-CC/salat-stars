@@ -185,7 +185,7 @@ async function requireParent(fam, body) {
   return null;
 }
 
-const PARENT_ACTIONS = new Set(['addMember', 'updateMember', 'removeMember', 'override', 'addReward', 'removeReward', 'giveReward', 'settings', 'logFor', 'qadhaFor']);
+const PARENT_ACTIONS = new Set(['addMember', 'updateMember', 'removeMember', 'override', 'addReward', 'removeReward', 'giveReward', 'settings', 'logFor', 'qadhaFor', 'freshStart']);
 
 async function action(env, fam, body, origin) {
   const t = body.type;
@@ -285,6 +285,24 @@ async function action(env, fam, body, origin) {
       if (s.loc) fam.loc = { ...fam.loc, ...s.loc };
       if ('hijriAdj' in s) fam.hijriAdj = Math.max(-3, Math.min(3, +s.hijriAdj || 0));
       if (s.password) { fam.salt = rid() + rid(); fam.passHash = await hashSecret(s.password, fam.salt); }
+      break;
+    }
+    case 'freshStart': {
+      // Wipe all points history before now; keep members, rewards (not yet given) and settings.
+      // Prayers still open now (e.g. today's Dhuhr) keep counting.
+      const ended = (date, prayer) => windowsFor(fam, date).windows[prayer]?.end <= now;
+      for (const date of Object.keys(fam.log)) {
+        for (const p of Object.keys(fam.log[date])) if (ended(date, p)) delete fam.log[date][p];
+        if (!Object.keys(fam.log[date]).length) delete fam.log[date];
+      }
+      for (const date of Object.keys(fam.excused)) {
+        for (const mid of Object.keys(fam.excused[date])) for (const p of Object.keys(fam.excused[date][mid])) if (ended(date, p)) delete fam.excused[date][mid][p];
+      }
+      for (const map of [fam.overrides, fam.qadhaDone]) for (const k of Object.keys(map)) { const [d, p] = k.split('|'); if (ended(d, p)) delete map[k]; }
+      for (const r of fam.rewards) r.given = {};
+      for (const m of fam.members) { m.joined = today; m.joinedAt = now.toISOString(); }
+      fam.createdAt = now.toISOString();
+      fam.freshStartAt = now.toISOString();
       break;
     }
     case 'pushSubscribe': {

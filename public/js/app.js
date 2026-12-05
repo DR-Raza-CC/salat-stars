@@ -478,7 +478,9 @@ function settingsCard() {
     <label>New family password (optional)</label><input name="password" type="password" minlength="6" autocomplete="new-password">
     <button class="btn block" style="margin-top:14px">Save settings</button></form>
     <hr class="sep"><b class="small">Weekly email report</b><p class="hint">Sent on Sundays at 7pm to parents with an email address (add it under Edit). Needs the email key set up on the server.</p>
-    <button class="btn small ghost" data-act="testemail">Send a test email now</button></div>`;
+    <button class="btn small ghost" data-act="testemail">Send a test email now</button>
+    <hr class="sep"><b class="small">Start fresh</b><p class="hint">Clears everyone's points, streaks, badges and missed prayers from before now. Prayers still open now keep counting. Family, rewards and settings stay.${f.freshStartAt ? ` Last fresh start: ${new Date(f.freshStartAt).toLocaleString('en-GB', { timeZone: tz(), dateStyle: 'medium', timeStyle: 'short' })}.` : ''}</p>
+    <button class="btn small danger" data-act="freshstart">Start fresh from now</button></div>`;
 }
 function memberForm(m = {}) {
   const editing = !!m.id;
@@ -673,6 +675,7 @@ const handlers = {
     ls.set('pushOn', false); toast('Notifications off');
   }),
   testpush: () => run(async () => { const r = await act('testPush'); toast(r.results?.length ? 'Test sent — check your notifications' : 'No subscription on this phone yet'); }),
+  freshstart: () => { if (confirmBox('Clear all points and history from before now for the whole family? This cannot be undone.')) run(async () => { await act('freshStart'); toast('Fresh start — points from now on count 🌟'); }); },
   testemail: () => run(async () => { const r = await act('testEmail'); toast(r.result === 'no-key' ? 'Email isn\'t set up on the server yet' : r.result === 'no-recipients' ? 'Add a parent email first (Edit)' : r.result === 200 ? 'Email sent ✓' : 'Email service replied ' + r.result); })
 };
 Object.assign(handlers, AM.handlers);
