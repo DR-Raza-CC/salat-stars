@@ -23,6 +23,11 @@ const $app = document.getElementById('app');
 const $sheet = document.getElementById('sheet-root');
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const VER = self.SALAT_STARS_VERSION || { number: '?', date: '' };
+const versionLabel = () => `Salat Stars v${VER.number}${VER.date ? ' · ' + VER.date : ''}`;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (isStandalone()) ls.set('installed', true);
 const now = () => new Date(Date.now() + state.offset);
 const fam = () => state.fam;
 const tz = () => fam()?.loc?.tz || 'Europe/London';
@@ -154,6 +159,7 @@ function welcome() {
       <button class="btn block ghost" data-act="go" data-view="create">Set up a new family</button>
     </div>
     <p class="hint" style="margin-top:24px">Prayer times use the Jafari method, set to match Hujjat (Stanmore). Rulings follow Ayatollah Sistani.</p>
+    <p class="hint">${versionLabel()}</p>
   </div>`;
 }
 function joinView() {
@@ -451,6 +457,7 @@ function familyView() {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   const notif = ('Notification' in self) ? Notification.permission : 'unsupported';
   return `<div class="wrap"><h1 style="margin:12px 0">${esc(f.name)}</h1>
+    ${standalone ? '' : `<div class="card row"><div class="grow"><b>📲 Add to Home Screen</b><div class="small muted">Open Salat Stars like an app and get prayer notifications.</div></div><button class="btn small" data-act="installshow">Add</button></div>`}
     <div class="card"><h3>🔔 Prayer notifications on this phone</h3>
       ${ios && !standalone ? `<p class="small">On iPhone, first add Salat Stars to your Home Screen: tap <b>Share</b> → <b>Add to Home Screen</b>, then open it from there and come back here.</p>`
       : notif === 'granted' && ls.get('pushOn') ? `<p class="small">✅ On. You'll get a notification at Fajr, Dhuhr &amp; Asr, and Maghrib &amp; Isha, plus a reminder 20 minutes before a prayer ends.</p><button class="btn small ghost" data-act="testpush">Send a test</button> <button class="btn small ghost" data-act="pushoff">Turn off</button>`
@@ -464,6 +471,7 @@ function familyView() {
     <div class="card"><button class="btn block ghost" data-act="switch">Switch person</button>
       <button class="btn block ghost" style="margin-top:8px" data-act="signout">Sign out of this phone</button></div>
     <p class="hint center">Prayer times: ${esc(S.windowsFor(f, todayKey()) && (PT.PROFILES[f.loc.profile || 'hujjat'].label))} · Bulugh: Sayyid Sistani · Sayings: Nahj al-Balagha</p>
+    <p class="hint center"><b>${versionLabel()}</b></p>
   </div>`;
 }
 function settingsCard() {
@@ -541,6 +549,8 @@ function render() {
   // During a prayer time this person hasn't marked yet, ask about it first
   const due = !sheetOpen() && duePrayer();
   if (due) { showPrayerNudge(due); return; }
+  // Not on the home screen yet: offer to add it (once per visit, never once installed)
+  if (!sheetOpen() && wantsInstallPopup()) { showInstall(); return; }
   if ((fam().ack?.[state.me] !== todayKey()) && !sheetOpen()) showSaying();
 }
 
@@ -556,6 +566,27 @@ function duePrayer() {
   }
   return null;
 }
+function wantsInstallPopup() {
+  if (isStandalone() || ls.get('installed') || state.installSnoozed) return false;
+  return isIOS() || !!window.__installPrompt;
+}
+function showInstall() {
+  const ios = isIOS();
+  openSheet(`<div class="celebrate"><img src="/icons/icon-192.png" alt="" style="width:72px;border-radius:18px">
+    <h2>Add Salat Stars to your home screen</h2>
+    <p class="muted">It opens like a normal app, and prayer-time notifications only work from the home screen.</p>
+    ${ios ? `<ol style="text-align:left;line-height:1.7;margin:10px 0 0;padding-left:22px">
+        <li>Tap the <b>Share</b> button <span style="font-size:18px">⬆️</span> at the bottom of Safari</li>
+        <li>Scroll down and tap <b>Add to Home Screen</b></li>
+        <li>Tap <b>Add</b>, then open Salat Stars from your home screen</li></ol>
+      <button class="btn block" style="margin-top:14px" data-act="installdone">I've added it ✓</button>`
+    : window.__installPrompt ? `<button class="btn block" style="margin-top:14px" data-act="installnow">📲 Add to Home Screen</button>`
+    : `<p class="small" style="text-align:left">In Chrome, tap <b>⋮</b> (top right) → <b>Add to Home screen</b> or <b>Install app</b>.</p>
+      <button class="btn block" style="margin-top:14px" data-act="installdone">I've added it ✓</button>`}
+    <button class="btn block ghost" style="margin-top:8px" data-act="installlater">Not now</button>
+    <p class="hint">${versionLabel()}</p></div>`, { middle: true, locked: true });
+}
+window.addEventListener('ss-installable', () => { if (fam() && me() && !sheetOpen()) render(); });
 function showPrayerNudge({ p, date, end }) {
   const kid = theme() === 'kids', name = PT.PRAYER_NAMES[p];
   openSheet(`<div class="celebrate"><div class="big">${ICON[p]}</div>
@@ -628,6 +659,18 @@ const handlers = {
     closeSheet(); toast(el.dataset.on === '1' ? 'Marked excused — no points lost' : 'Excused removed');
   }),
   close: () => { closeSheet(); render(); },
+  installlater: () => { state.installSnoozed = true; closeSheet(); render(); },
+  installdone: () => { ls.set('installed', true); closeSheet(); toast('Lovely — open Salat Stars from your home screen 🌟'); render(); },
+  installshow: () => showInstall(),
+  installnow: async () => {
+    const ev = window.__installPrompt; if (!ev) { showInstall(); return; }
+    ev.prompt();
+    const choice = await ev.userChoice.catch(() => ({}));
+    window.__installPrompt = null;
+    if (choice.outcome === 'accepted') { ls.set('installed', true); closeSheet(); toast('Added — open Salat Stars from your home screen 🌟'); }
+    else { state.installSnoozed = true; closeSheet(); }
+    render();
+  },
   nudgelater: el => { state.snoozed.add(`${el.dataset.d}|${el.dataset.p}`); closeSheet(); render(); },
   fix: el => {
     const { d, p, m } = el.dataset, f = fam(), target = f.members.find(x => x.id === m);
