@@ -1,5 +1,5 @@
 // Salat Stars — Cloudflare Worker: API + static app + scheduled push notifications + weekly email.
-import { PRAYERS, PRAYER_NAMES, localYMD, ymdKey, addDays, fmtTime } from '../public/js/core/praytimes.js';
+import { PRAYERS, PRAYER_NAMES, localYMD, ymdKey, addDays, fmtTime, tzOffsetMinutes, parseKey } from '../public/js/core/praytimes.js';
 import { windowsFor, prayerStatus, league, summary, dateRange, schoolApplies, SCHOOL_POINTS } from '../public/js/core/scoring.js';
 import { toHijri, hijriLabel } from '../public/js/core/hijri.js';
 
@@ -185,7 +185,7 @@ async function requireParent(fam, body) {
   return null;
 }
 
-const PARENT_ACTIONS = new Set(['addMember', 'updateMember', 'removeMember', 'override', 'addReward', 'removeReward', 'giveReward', 'settings', 'logFor', 'qadhaFor', 'freshStart', 'setPhoto']);
+const PARENT_ACTIONS = new Set(['addMember', 'updateMember', 'removeMember', 'override', 'addReward', 'removeReward', 'giveReward', 'settings', 'logFor', 'qadhaFor', 'freshStart', 'setPhoto', 'editPrayer']);
 
 async function action(env, fam, body, origin) {
   const t = body.type;
@@ -291,6 +291,33 @@ async function action(env, fam, body, origin) {
         .map(h => ({ start: h.start, end: h.end, name: String(h.name || 'Holiday').slice(0, 60) }));
       if (Array.isArray(s.bonusPeriods)) fam.bonusPeriods = s.bonusPeriods.filter(p => isDate(p.start) && isDate(p.end) && p.start <= p.end).slice(0, 40)
         .map(p => ({ start: p.start, end: p.end, x: Math.min(5, Math.max(2, +p.x || 2)), who: p.who === 'all' ? 'all' : 'school', name: String(p.name || 'Bonus points').slice(0, 60) }));
+      break;
+    }
+    case 'editPrayer': {
+      // Parent edits a past (or current) prayer record: set it as prayed with a time and extras, or remove it
+      const m = member(body.memberId);
+      const date = String(body.date || ''), prayer = body.prayer;
+      if (!m || !PRAYERS.includes(prayer) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return bad('Unknown member, prayer or date');
+      if (date > today) return bad("You can't edit a future day.");
+      const key = `${date}|${prayer}|${m.id}`;
+      delete fam.overrides[key]; delete fam.qadhaDone[key];
+      if (fam.excused?.[date]?.[m.id]) delete fam.excused[date][m.id][prayer];
+      if (body.remove) {
+        if (fam.log?.[date]?.[prayer]) delete fam.log[date][prayer][m.id];
+        break;
+      }
+      // time 'HH:MM' local → instant (decides 1st/2nd/3rd against the rest of the family)
+      const [hh, mm] = String(body.time || '').split(':').map(Number);
+      let t;
+      if (Number.isFinite(hh) && Number.isFinite(mm)) {
+        const { y, m: mo, d } = parseKey(date);
+        t = new Date(Date.UTC(y, mo - 1, d, hh, mm) - tzOffsetMinutes(fam.loc.tz, y, mo, d) * 60000);
+      } else t = windowsFor(fam, date).windows[prayer].start;
+      fam.log[date] ||= {}; fam.log[date][prayer] ||= {};
+      fam.log[date][prayer][m.id] = {
+        t: t.toISOString(), extras: body.extras || {}, jamaat: !!body.jamaat, edited: now.toISOString(),
+        ...(SCHOOL_POINTS[body.where] && schoolApplies(fam, m, date, prayer) ? { where: body.where } : {})
+      };
       break;
     }
     case 'setPhoto': {

@@ -359,7 +359,7 @@ function reportView() {
     const cells = PT.PRAYERS.map(p => {
       const st = S.prayerStatus(f, target, day, p, now());
       const label = st.status === 'prayed' ? st.points : st.status === 'missed' ? (st.points < 0 ? '−1' : '✕') : st.status === 'excused' ? 'E' : st.status === 'late' ? 'L' : st.status === 'qadha' ? 'Q' : st.status === 'forgiven' ? 'F' : '';
-      const tappable = ['missed', 'late', 'forgiven', 'qadha'].includes(st.status) && (parent || (target.id === state.me && st.status === 'missed'));
+      const tappable = parent ? (st.status !== 'upcoming' && !(st.status === 'notJoined' && day < (target.joined || ''))) : (target.id === state.me && st.status === 'missed');
       return `<div class="c">${tappable ? `<button class="dot ${st.status}" data-act="fix" data-d="${day}" data-p="${p}" data-m="${target.id}">${label}</button>` : `<span class="dot ${st.status === 'notJoined' ? '' : st.status}">${label}</span>`}</div>`;
     }).join('');
     return `<div class="d">${fmtDate(day, { weekday: 'short', day: 'numeric' })}</div>${cells}`;
@@ -376,7 +376,7 @@ function reportView() {
       ${s.onTimePct != null ? `<div class="bar" style="margin-top:12px"><i style="width:${s.onTimePct}%"></i></div>` : ''}
     </div>
     <div class="card"><div class="rgrid"><div></div>${PT.PRAYERS.map(p => `<div class="h">${ICON[p]}<br>${PT.PRAYER_NAMES[p]}</div>`).join('')}${grid}</div>
-      <p class="hint">Numbers = points. E excused · L prayed late · Q made up · F forgiven by a parent. ${parent ? 'Tap a red or orange dot to change it.' : 'Tap a red dot when you have made it up.'}</p></div>
+      <p class="hint">Numbers = points. E excused · L prayed late · Q made up · F forgiven by a parent. ${parent ? 'Tap any dot to add, change or remove that salat, its time and its extras.' : 'Tap a red dot when you have made it up.'}</p></div>
     <div class="card"><h3>🔁 Qadha (missed prayers)</h3>
       ${qList.length ? qList.map(q => `<div class="row between" style="padding:8px 0;border-top:1px solid var(--line)"><span>${ICON[q.prayer]} ${PT.PRAYER_NAMES[q.prayer]} · ${fmtDate(q.date)}</span>${canQadha ? `<button class="btn small ghost" data-act="qadha" data-d="${q.date}" data-p="${q.prayer}" data-m="${target.id}">Made up ✓</button>` : ''}</div>`).join('') : `<p class="muted">Nothing to make up. Mashallah! 🌟</p>`}
       <hr class="sep"><b class="small">Older qadha to make up</b><p class="hint" style="margin-top:2px">Keep count of qadha from before Salat Stars.</p>
@@ -713,13 +713,32 @@ const handlers = {
         <button class="btn block" data-act="qadha" data-d="${d}" data-p="${p}" data-m="${m}">Yes, I made it up ✓</button><button class="btn block ghost" style="margin-top:8px" data-act="close">Not yet</button>`);
       return;
     }
-    openSheet(`<h2>${firstName(target)} · ${PT.PRAYER_NAMES[p]} · ${fmtDate(d)}</h2><p class="muted">Now: <b>${st.status}</b>. Parent options:</p>
+    // Parent: full edit — prayed (time + extras), remove, or the missed-prayer options
+    const e = f.log?.[d]?.[p]?.[m];
+    const w = S.windowsFor(f, d).windows[p];
+    const timeVal = e ? t(new Date(e.t)) : t(w.start);
+    const school = S.schoolApplies(f, target, d, p);
+    const LABEL = { open: 'not marked yet (still open)', missed: st.points < 0 ? 'missed (−1)' : 'missed', late: 'prayed late', forgiven: 'missed, forgiven', qadha: 'made up as qadha', excused: 'excused', notJoined: 'not recorded' };
+    const nowText = st.status === 'prayed' ? `prayed · ${st.points} points` : LABEL[st.status] || st.status;
+    openSheet(`<h2>${firstName(target)} · ${ICON[p]} ${PT.PRAYER_NAMES[p]} · ${fmtDate(d)}</h2><p class="muted">Now: <b>${esc(nowText)}</b> · window ${t(w.start)}–${t(w.end)}</p>
+      <form data-form="editprayer"><input type="hidden" name="m" value="${m}"><input type="hidden" name="d" value="${d}"><input type="hidden" name="p" value="${p}">
+      <label>Prayed at (decides 1st, 2nd, 3rd…)</label><input type="time" name="time" value="${timeVal}" required>
+      ${school ? `<label>Where</label>${Object.entries(S.SCHOOL_LABELS).map(([k, l]) => `<label class="check"><input type="radio" name="where" value="${k}" ${e?.where === k ? 'checked' : ''}> ${l} (${S.SCHOOL_POINTS[k]})</label>`).join('')}
+        <label class="check"><input type="radio" name="where" value="" ${!e?.where ? 'checked' : ''}> 👨‍👩‍👧 With the family (normal points)</label>` : ''}
+      <label>Extras</label>
+      ${C.EXTRAS.map(x => `<label class="check"><input type="checkbox" name="${x.id}" ${e?.extras?.[x.id] ? 'checked' : ''}> ${x.icon} ${x.label}</label>`).join('')}
+      <label class="check"><input type="checkbox" name="jamaat" ${e?.jamaat ? 'checked' : ''}> 🤝 Jamaat with family</label>
+      <div class="err" id="err"></div>
+      <button class="btn block" style="margin-top:14px">${e ? 'Save changes' : 'Mark as prayed'}</button></form>
+      ${e ? `<button class="btn block danger" style="margin-top:8px" data-act="unpray" data-d="${d}" data-p="${p}" data-m="${m}">Remove — mark as not prayed</button>` : ''}
+      ${['missed', 'late', 'forgiven', 'qadha'].includes(st.status) ? `<hr class="sep"><p class="small muted">Or, without marking it prayed:</p>
       <button class="btn block ghost" data-act="ovr" data-v="cancel" data-d="${d}" data-p="${p}" data-m="${m}">Cancel the −1 (forgive)</button>
       <button class="btn block ghost" style="margin-top:8px" data-act="ovr" data-v="late" data-d="${d}" data-p="${p}" data-m="${m}">Prayed late (no points, no −1)</button>
       <button class="btn block ghost" style="margin-top:8px" data-act="qadha" data-d="${d}" data-p="${p}" data-m="${m}">Made up as qadha</button>
-      <button class="btn block ghost" style="margin-top:8px" data-act="ovr" data-v="" data-d="${d}" data-p="${p}" data-m="${m}">Clear (back to missed)</button>
-      <button class="btn block" style="margin-top:8px" data-act="close">Cancel</button>`);
+      <button class="btn block ghost" style="margin-top:8px" data-act="ovr" data-v="" data-d="${d}" data-p="${p}" data-m="${m}">Clear (back to missed)</button>` : ''}
+      <button class="btn block ghost" style="margin-top:8px" data-act="close">Cancel</button>`);
   },
+  unpray: el => { if (confirmBox('Remove this salat and its points?')) run(async () => { const { d, p, m } = el.dataset; await act('editPrayer', { memberId: m, date: d, prayer: p, remove: true }); closeSheet(); toast('Removed'); }); },
   ovr: el => run(async () => {
     const { d, p, m, v } = el.dataset;
     if (v === '') { await act('qadhaFor', { date: d, prayer: p, memberId: m, undo: true }); }
@@ -862,6 +881,11 @@ const forms = {
   async reward(fd) {
     await act('addReward', { title: fd.get('title'), points: +fd.get('points'), memberId: fd.get('memberId') || null });
     closeSheet(); toast('Reward added 🎁');
+  },
+  async editprayer(fd) {
+    const extras = Object.fromEntries(C.EXTRAS.map(x => [x.id, fd.get(x.id) === 'on']));
+    await act('editPrayer', { memberId: fd.get('m'), date: fd.get('d'), prayer: fd.get('p'), time: fd.get('time'), extras, jamaat: fd.get('jamaat') === 'on', where: fd.get('where') || undefined });
+    closeSheet(); toast('Saved — points updated');
   },
   async range(fd) {
     const kind = fd.get('kind'), start = fd.get('start'), end = fd.get('end');
