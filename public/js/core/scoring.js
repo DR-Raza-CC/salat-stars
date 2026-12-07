@@ -174,28 +174,30 @@ export function summary(fam, member, dates, now = new Date()) {
 }
 
 /** Streak of full days (all 5 prayed on time or excused), counting back from today. */
+// A full day: every prayer prayed on time or excused. Prayers from before the person
+// started (joined / fresh start) don't count against them, but the day needs at least one prayer.
+const done = st => st.status === 'prayed' || st.status === 'excused';
+export const fullDay = per => PRAYERS.every(p => done(per[p]) || per[p].status === 'notJoined') && PRAYERS.some(p => done(per[p]));
+
 export function streak(fam, member, todayKey, now = new Date()) {
-  const ok = st => st.status === 'prayed' || st.status === 'excused';
   let n = 0;
   const today = dayScore(fam, member, todayKey, now).per;
-  const todayDone = PRAYERS.every(p => ok(today[p]));
-  if (todayDone) n++;
+  if (fullDay(today)) n++;
   const first = member.joined || earliestDate(fam);
   for (let d = addDays(todayKey, -1); d >= first; d = addDays(d, -1)) {
     const per = dayScore(fam, member, d, now).per;
-    if (PRAYERS.every(p => ok(per[p]))) n++; else break;
+    if (fullDay(per)) n++; else break;
     if (n > 2000) break;
   }
   return n;
 }
 
 export function bestStreak(fam, member, todayKey, now = new Date()) {
-  const ok = st => st.status === 'prayed' || st.status === 'excused';
   let best = 0, cur = 0;
   const first = member.joined || earliestDate(fam);
   for (const d of dateRange(first, todayKey)) {
     const per = dayScore(fam, member, d, now).per;
-    if (PRAYERS.every(p => ok(per[p]))) { cur++; best = Math.max(best, cur); } else if (d !== todayKey) cur = 0;
+    if (fullDay(per)) { cur++; best = Math.max(best, cur); } else if (d !== todayKey) cur = 0;
   }
   return best;
 }

@@ -1,4 +1,4 @@
 // Salat Stars version: change this on EVERY update.
 // It is shown in the app (Family page and install popup) and also renames the offline cache,
 // so phones pick up the new files.
-self.SALAT_STARS_VERSION = { number: 10, date: '6 Dec 2026' };
+self.SALAT_STARS_VERSION = { number: 11, date: '7 Dec 2026' };
