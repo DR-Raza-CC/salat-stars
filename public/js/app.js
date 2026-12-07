@@ -725,6 +725,8 @@ const handlers = {
       <label>Prayed at (decides 1st, 2nd, 3rd…)</label><input type="time" name="time" value="${timeVal}" required>
       ${school ? `<label>Where</label>${Object.entries(S.SCHOOL_LABELS).map(([k, l]) => `<label class="check"><input type="radio" name="where" value="${k}" ${e?.where === k ? 'checked' : ''}> ${l} (${S.SCHOOL_POINTS[k]})</label>`).join('')}
         <label class="check"><input type="radio" name="where" value="" ${!e?.where ? 'checked' : ''}> 👨‍👩‍👧 With the family (normal points)</label>` : ''}
+      <label>Points for this salat</label><input type="number" name="pts" min="0" max="100" inputmode="numeric" placeholder="Automatic (by time)" value="${Number.isFinite(e?.pts) ? e.pts : ''}">
+      <p class="hint">Leave blank to work it out from the time. Type a number (e.g. 1, 5 or 10) to give exactly that. Extras below always add 1 each.</p>
       <label>Extras</label>
       ${C.EXTRAS.map(x => `<label class="check"><input type="checkbox" name="${x.id}" ${e?.extras?.[x.id] ? 'checked' : ''}> ${x.icon} ${x.label}</label>`).join('')}
       <label class="check"><input type="checkbox" name="jamaat" ${e?.jamaat ? 'checked' : ''}> 🤝 Jamaat with family</label>
@@ -884,7 +886,7 @@ const forms = {
   },
   async editprayer(fd) {
     const extras = Object.fromEntries(C.EXTRAS.map(x => [x.id, fd.get(x.id) === 'on']));
-    await act('editPrayer', { memberId: fd.get('m'), date: fd.get('d'), prayer: fd.get('p'), time: fd.get('time'), extras, jamaat: fd.get('jamaat') === 'on', where: fd.get('where') || undefined });
+    await act('editPrayer', { memberId: fd.get('m'), date: fd.get('d'), prayer: fd.get('p'), time: fd.get('time'), extras, jamaat: fd.get('jamaat') === 'on', where: fd.get('where') || undefined, pts: fd.get('pts') === '' ? null : +fd.get('pts') });
     closeSheet(); toast('Saved — points updated');
   },
   async range(fd) {

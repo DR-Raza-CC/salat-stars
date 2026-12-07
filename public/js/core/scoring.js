@@ -106,6 +106,11 @@ export function prayerStatus(fam, member, date, prayer, now = new Date()) {
   if (entry && !entry.late) {
     const mult = multiplier(fam, member, date);
     const extras = EXTRAS.filter(x => entry.extras?.[x.id]).length;
+    if (Number.isFinite(entry.pts)) {
+      // Points set by a parent: exactly that number for the salat (no doubling), extras +1 each, jamaat bonus
+      const jam = entry.jamaat ? JAMAAT_BONUS : 0;
+      return { status: 'prayed', points: entry.pts + extras + jam, rank: { place: 0, points: entry.pts }, where: entry.where, manual: true, mult: 1, extras, jamaat: !!entry.jamaat, t: entry.t };
+    }
     if (entry.where && SCHOOL_POINTS[entry.where]) {
       // School-day Dhuhr/Asr: flat points, no family ranking; jamaat bonus only when prayed at home
       const jam = entry.jamaat && entry.where !== 'school' ? JAMAAT_BONUS : 0;
