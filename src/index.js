@@ -185,7 +185,7 @@ async function requireParent(fam, body) {
   return null;
 }
 
-const PARENT_ACTIONS = new Set(['addMember', 'updateMember', 'removeMember', 'override', 'addReward', 'removeReward', 'giveReward', 'settings', 'logFor', 'qadhaFor', 'freshStart', 'setPhoto', 'editPrayer']);
+const PARENT_ACTIONS = new Set(['addMember', 'updateMember', 'removeMember', 'override', 'addReward', 'removeReward', 'giveReward', 'settings', 'logFor', 'qadhaFor', 'freshStart', 'setPhoto', 'editPrayer', 'kumail']);
 
 async function action(env, fam, body, origin) {
   const t = body.type;
@@ -293,6 +293,18 @@ async function action(env, fam, body, origin) {
         .map(p => ({ start: p.start, end: p.end, x: Math.min(5, Math.max(2, +p.x || 2)), who: p.who === 'all' ? 'all' : 'school', name: String(p.name || 'Bonus points').slice(0, 60) }));
       break;
     }
+    case 'kumail': {
+      // Parent marks that a child went to Dua Kumail on a given (Thursday) date: +15 points that day
+      const m = member(body.memberId);
+      const date = String(body.date || '');
+      if (!m || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return bad('Unknown member or date');
+      if (date > today) return bad("You can't mark a future day.");
+      fam.kumail ||= {};
+      fam.kumail[date] ||= {};
+      if (body.on) fam.kumail[date][m.id] = now.toISOString(); else delete fam.kumail[date][m.id];
+      if (!Object.keys(fam.kumail[date]).length) delete fam.kumail[date];
+      break;
+    }
     case 'editPrayer': {
       // Parent edits a past (or current) prayer record: set it as prayed with a time and extras, or remove it
       const m = member(body.memberId);
@@ -344,6 +356,7 @@ async function action(env, fam, body, origin) {
         for (const mid of Object.keys(fam.excused[date])) for (const p of Object.keys(fam.excused[date][mid])) if (ended(date, p)) delete fam.excused[date][mid][p];
       }
       for (const map of [fam.overrides, fam.qadhaDone]) for (const k of Object.keys(map)) { const [d, p] = k.split('|'); if (ended(d, p)) delete map[k]; }
+      for (const d of Object.keys(fam.kumail || {})) if (d < today) delete fam.kumail[d];
       for (const r of fam.rewards) r.given = {};
       for (const m of fam.members) { m.joined = today; m.joinedAt = now.toISOString(); }
       fam.createdAt = now.toISOString();

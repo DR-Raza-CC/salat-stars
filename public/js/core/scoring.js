@@ -135,11 +135,17 @@ export function prayerStatus(fam, member, date, prayer, now = new Date()) {
   return { status: 'missed', points: pen };
 }
 
+// Dua Kumail (Thursday night): a parent marks who went; each child gets this many extra points for that day
+export const KUMAIL_POINTS = 15;
+export const wentKumail = (fam, member, date) => !!fam.kumail?.[date]?.[member.id];
+
 export function dayScore(fam, member, date, now = new Date()) {
   const per = {};
   let points = 0;
   for (const p of PRAYERS) { per[p] = prayerStatus(fam, member, date, p, now); points += per[p].points; }
-  return { per, points };
+  const kumail = wentKumail(fam, member, date);
+  if (kumail) points += KUMAIL_POINTS;
+  return { per, points, kumail };
 }
 
 /** All date keys from a to b inclusive. */
@@ -155,10 +161,11 @@ export function earliestDate(fam) {
 
 /** Summary for a member across dates. Total never goes below zero. */
 export function summary(fam, member, dates, now = new Date()) {
-  const s = { points: 0, prayed: 0, firsts: 0, missed: 0, late: 0, excused: 0, qadha: 0, extras: 0, jamaat: 0, possible: 0, forgiven: 0 };
+  const s = { points: 0, prayed: 0, firsts: 0, missed: 0, late: 0, excused: 0, qadha: 0, extras: 0, jamaat: 0, possible: 0, forgiven: 0, kumail: 0 };
   for (const d of dates) {
-    const { per, points } = dayScore(fam, member, d, now);
+    const { per, points, kumail } = dayScore(fam, member, d, now);
     s.points += points;
+    if (kumail) s.kumail++;
     for (const p of PRAYERS) {
       const st = per[p];
       if (st.status === 'notJoined' || st.status === 'upcoming') continue;

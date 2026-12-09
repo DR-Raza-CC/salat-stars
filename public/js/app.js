@@ -251,6 +251,7 @@ function todayView() {
   const banners = [];
   for (const e of events) banners.push(`<div class="banner">${e.t === 'martyrdom' ? '🖤' : e.t === 'eid' ? '🎉' : e.t === 'birth' ? '🌸' : '📅'} ${esc(e.name)}</div>`);
   if (ram) banners.push(`<div class="banner">🌙 Ramadhan · Suhoor ends (imsak) <b>${t(S.windowsFor(f, PT.addDays(d, 1)).times.imsak)}</b> tomorrow · Iftar <b>${t(times.maghrib)}</b></div>`);
+  if (S.wentKumail(f, m, d)) banners.push(`<div class="banner">🤲 Dua Kumail tonight · +${S.KUMAIL_POINTS} points</div>`);
   const mult = S.multiplier(f, m, d);
   if (mult > 1) { const per = S.periodsOf(f).find(x => d >= x.start && d <= x.end); banners.push(`<div class="banner">✨ <b>Double points</b> today${per?.name ? ' · ' + esc(per.name) : ''} — until ${fmtDate(per.end)}</div>`); }
   if (S.schoolApplies(f, m, d, 'dhuhr')) banners.push(`<div class="banner">🏫 School day: Dhuhr &amp; Asr at school = ${S.SCHOOL_POINTS.school} points each</div>`);
@@ -297,6 +298,7 @@ function todayView() {
     ${AM.todayCard(h, HJ.toHijri(PT.addDays(d, 1), adj()), new Date(Date.UTC(PT.parseKey(d).y, PT.parseKey(d).m - 1, PT.parseKey(d).d)).getUTCDay())}
     <div class="card">${rows}<p class="hint">Sunrise ${t(times.sunrise)} · Midnight (Jafari) ${t(times.midnight)} · ${esc(f.loc.label)}</p></div>
     ${familyTodayCard()}
+    ${todayKumailCard()}
     <div class="card"><h3>✨ Wisdom of the Ahlulbayt (as)</h3>
       <p style="margin:0 0 6px;font-size:16px;line-height:1.5">${esc(theme() === 'kids' ? saying.kid : saying.full)}</p>
       <p class="small muted" style="margin:0">— ${esc(saying.who)} · <i>${esc(saying.src)}</i></p></div>
@@ -307,6 +309,35 @@ function dailyWisdom() {
   const n = Math.floor(Date.UTC(...Object.values(PT.parseKey(todayKey())).map((v, i) => i === 1 ? v - 1 : v)) / 86400000);
   return C.WISDOM[n % C.WISDOM.length];
 }
+// Dua Kumail: Thursdays (date keys) from newest to oldest, between two dates
+function thursdays(from, to) {
+  const out = [];
+  for (let d = to; d >= from; d = PT.addDays(d, -1)) {
+    const { y, m, d: dd } = PT.parseKey(d);
+    if (new Date(Date.UTC(y, m - 1, dd)).getUTCDay() === 4) out.push(d);
+  }
+  return out;
+}
+function kumailCard(dates, members, title) {
+  const f = fam();
+  if (!dates.length || !members.length) return '';
+  const rows = dates.map(d => `<div style="padding:8px 0;border-top:1px solid var(--line)"><b class="small">${fmtDate(d, { weekday: 'long', day: 'numeric', month: 'short' })}</b>
+    ${members.map(m => { const on = S.wentKumail(f, m, d);
+      return `<div class="row between" style="margin-top:6px"><span>${avatarOf(m)} ${firstName(m)}</span>${isParent()
+        ? `<button class="btn small ${on ? 'gold' : 'ghost'}" data-act="kumail" data-d="${d}" data-m="${m.id}" data-on="${on ? '0' : '1'}">${on ? `Went ✓ +${S.KUMAIL_POINTS}` : 'Mark as went'}</button>`
+        : on ? `<span class="chip good">Went ✓ +${S.KUMAIL_POINTS}</span>` : '<span class="chip">–</span>'}</div>`; }).join('')}</div>`).join('');
+  return `<div class="card"><h3>🤲 ${title}</h3><p class="hint" style="margin-top:0">+${S.KUMAIL_POINTS} points for each child who went to Dua Kumail. Only parents can mark this.</p>${rows}</div>`;
+}
+function todayKumailCard() {
+  if (!isParent()) return '';
+  const d = todayKey(), { y, m, d: dd } = PT.parseKey(d);
+  const wd = new Date(Date.UTC(y, m - 1, dd)).getUTCDay();
+  if (wd !== 4 && wd !== 5) return ''; // Thursday, or Friday for last night
+  const thu = wd === 4 ? d : PT.addDays(d, -1);
+  const kids = fam().members.filter(x => x.role === 'child');
+  return kumailCard([thu], kids, wd === 4 ? 'Dua Kumail tonight — who went?' : 'Dua Kumail last night — who went?');
+}
+
 function familyTodayCard() {
   const f = fam(), d = todayKey(), parent = isParent();
   const rank = S.league(f, d, 'today', now());
@@ -362,7 +393,7 @@ function reportView() {
       const tappable = parent ? (st.status !== 'upcoming' && !(st.status === 'notJoined' && day < (target.joined || ''))) : (target.id === state.me && st.status === 'missed');
       return `<div class="c">${tappable ? `<button class="dot ${st.status}" data-act="fix" data-d="${day}" data-p="${p}" data-m="${target.id}">${label}</button>` : `<span class="dot ${st.status === 'notJoined' ? '' : st.status}">${label}</span>`}</div>`;
     }).join('');
-    return `<div class="d">${fmtDate(day, { weekday: 'short', day: 'numeric' })}</div>${cells}`;
+    return `<div class="d">${fmtDate(day, { weekday: 'short', day: 'numeric' })}${S.wentKumail(f, target, day) ? ' 🤲' : ''}</div>${cells}`;
   }).join('');
   const qList = S.qadhaList(f, target, d, now()).slice(-30).reverse();
   const manual = f.qadhaManual?.[target.id] || {};
@@ -376,7 +407,8 @@ function reportView() {
       ${s.onTimePct != null ? `<div class="bar" style="margin-top:12px"><i style="width:${s.onTimePct}%"></i></div>` : ''}
     </div>
     <div class="card"><div class="rgrid"><div></div>${PT.PRAYERS.map(p => `<div class="h">${ICON[p]}<br>${PT.PRAYER_NAMES[p]}</div>`).join('')}${grid}</div>
-      <p class="hint">Numbers = points. E excused · L prayed late · Q made up · F forgiven by a parent. ${parent ? 'Tap any dot to add, change or remove that salat, its time and its extras.' : 'Tap a red dot when you have made it up.'}</p></div>
+      <p class="hint">Numbers = points. 🤲 Dua Kumail (+${S.KUMAIL_POINTS}). E excused · L prayed late · Q made up · F forgiven by a parent. ${parent ? 'Tap any dot to add, change or remove that salat, its time and its extras.' : 'Tap a red dot when you have made it up.'}</p></div>
+    ${target.role === 'child' ? kumailCard(thursdays(dates[dates.length - 1], dates[0]), [target], 'Dua Kumail') : ''}
     <div class="card"><h3>🔁 Qadha (missed prayers)</h3>
       ${qList.length ? qList.map(q => `<div class="row between" style="padding:8px 0;border-top:1px solid var(--line)"><span>${ICON[q.prayer]} ${PT.PRAYER_NAMES[q.prayer]} · ${fmtDate(q.date)}</span>${canQadha ? `<button class="btn small ghost" data-act="qadha" data-d="${q.date}" data-p="${q.prayer}" data-m="${target.id}">Made up ✓</button>` : ''}</div>`).join('') : `<p class="muted">Nothing to make up. Mashallah! 🌟</p>`}
       <hr class="sep"><b class="small">Older qadha to make up</b><p class="hint" style="margin-top:2px">Keep count of qadha from before Salat Stars.</p>
@@ -740,6 +772,11 @@ const handlers = {
       <button class="btn block ghost" style="margin-top:8px" data-act="ovr" data-v="" data-d="${d}" data-p="${p}" data-m="${m}">Clear (back to missed)</button>` : ''}
       <button class="btn block ghost" style="margin-top:8px" data-act="close">Cancel</button>`);
   },
+  kumail: el => run(async () => {
+    const { d, m, on } = el.dataset;
+    await act('kumail', { memberId: m, date: d, on: on === '1' });
+    toast(on === '1' ? `Dua Kumail added +${S.KUMAIL_POINTS} 🤲` : 'Dua Kumail removed');
+  }),
   unpray: el => { if (confirmBox('Remove this salat and its points?')) run(async () => { const { d, p, m } = el.dataset; await act('editPrayer', { memberId: m, date: d, prayer: p, remove: true }); closeSheet(); toast('Removed'); }); },
   ovr: el => run(async () => {
     const { d, p, m, v } = el.dataset;
