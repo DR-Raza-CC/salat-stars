@@ -127,6 +127,8 @@ export const EXTRAS = [
   { id: 'azaan', label: 'Azaan', icon: '📢' },
   { id: 'iqamah', label: 'Iqamah', icon: '🕌' },
   { id: 'tasbih', label: 'Tasbih of Sayyida Fatima (sa)', icon: '📿' },
-  { id: 'quran', label: 'A verse of the Quran', icon: '📖' }
+  { id: 'quran', label: 'A verse of the Quran', icon: '📖' },
+  { id: 'dua', label: 'Dua', icon: '🤲' },
+  { id: 'ziyarat', label: 'Ziyarat', icon: '💚' }
 ];
 export const JAMAAT_BONUS = 2;

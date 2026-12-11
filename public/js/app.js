@@ -373,7 +373,7 @@ function leagueView() {
     <div class="seg">${[['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['all', 'All time']].map(([k, l]) => `<button class="${p === k ? 'on' : ''}" data-act="lp" data-p="${k}">${l}</button>`).join('')}</div>
     <div class="card">${list}</div>
     <div class="card small muted"><b>How points work</b><br>1st to pray each salat gets ${f.members.length} points, 2nd gets ${f.members.length - 1}, and so on.
-    Azaan, iqamah, Tasbih of Sayyida Fatima (sa) and a Quran verse are +1 each. Jamaat with family +${C.JAMAAT_BONUS}.
+    Azaan, iqamah, Tasbih of Sayyida Fatima (sa), a Quran verse, dua and ziyarat are +1 each. Jamaat with family +${C.JAMAAT_BONUS}.
     A missed salat is −1 (only once salat is wajib, unless a parent changes this). Making it up as qadha gives the point back. Totals never go below zero.</div>
   </div>`;
 }

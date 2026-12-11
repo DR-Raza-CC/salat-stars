@@ -3,7 +3,7 @@
 // Family doc shape (stored in KV):
 // { code, name, loc:{lat,lng,tz,label,profile}, hijriAdj, createdAt,
 //   members:[{id,name,dob,sex,role,joined,penalties,theme,afterMaghrib,avatar,email}],
-//   log:{ [date]: { [prayer]: { [memberId]: {t, extras:{azaan,iqamah,tasbih,quran}, jamaat} } } },
+//   log:{ [date]: { [prayer]: { [memberId]: {t, extras:{azaan,iqamah,tasbih,quran,dua,ziyarat}, jamaat} } } },
 //   excused:{ [date]: { [memberId]: { [prayer]: true } } },
 //   overrides:{ [`${date}|${prayer}|${mid}`]: 'cancel' | 'late' },
 //   qadhaDone:{ [`${date}|${prayer}|${mid}`]: isoTime },
@@ -236,7 +236,7 @@ export const BADGES = [
   { id: 's100', icon: '👑', name: 'Century', desc: '100-day streak', test: s => s.best >= 100 },
   { id: 'j1', icon: '🤝', name: 'Together', desc: 'Pray in jamaat with family', test: s => s.all.jamaat >= 1 },
   { id: 'j25', icon: '🕌', name: 'Jamaat Hero', desc: '25 prayers in jamaat', test: s => s.all.jamaat >= 25 },
-  { id: 't50', icon: '📿', name: 'Tasbih Keeper', desc: '50 extras (azaan, iqamah, tasbih, Quran)', test: s => s.all.extras >= 50 },
+  { id: 't50', icon: '📿', name: 'Tasbih Keeper', desc: '50 extras (azaan, iqamah, tasbih, Quran, dua, ziyarat)', test: s => s.all.extras >= 50 },
   { id: 'first10', icon: '🥇', name: 'Early Bird', desc: 'Be first in the family 10 times', test: s => s.all.firsts >= 10 },
   { id: 'p100', icon: '💯', name: '100 Points', desc: 'Reach 100 points', test: s => s.all.points >= 100 },
   { id: 'p500', icon: '🏅', name: '500 Points', desc: 'Reach 500 points', test: s => s.all.points >= 500 },
