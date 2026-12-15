@@ -370,6 +370,7 @@ function leagueView() {
       <div class="pts">${r.points}</div></div>`;
   }).join('');
   return `<div class="wrap"><h1 style="margin:12px 0">${copy().league} 🏆</h1>
+    <p class="hint" style="margin-top:-6px">Who has the most points. Choose Today, this Week, this Month or All time.</p>
     <div class="seg">${[['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['all', 'All time']].map(([k, l]) => `<button class="${p === k ? 'on' : ''}" data-act="lp" data-p="${k}">${l}</button>`).join('')}</div>
     <div class="card">${list}</div>
     <div class="card small muted"><b>How points work</b><br>1st to pray each salat gets ${f.members.length} points, 2nd gets ${f.members.length - 1}, and so on.
@@ -399,19 +400,24 @@ function reportView() {
   const manual = f.qadhaManual?.[target.id] || {};
   const canQadha = parent || target.id === state.me;
   return `<div class="wrap"><h1 style="margin:12px 0">Reports 📊</h1>
+    <p class="hint" style="margin-top:-6px">How ${parent ? 'each person' : 'you'} did, day by day. ${parent ? 'Pick a name, then Daily, Weekly or Monthly.' : 'Pick Daily, Weekly or Monthly.'}</p>
     ${parent ? `<div class="seg" style="margin-bottom:10px">${f.members.map(x => `<button class="${x.id === target.id ? 'on' : ''}" data-act="rm" data-id="${x.id}">${avatarOf(x)} ${firstName(x)}</button>`).join('')}</div>` : ''}
     <div class="seg">${[['today', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly']].map(([k, l]) => `<button class="${per === k ? 'on' : ''}" data-act="rp" data-p="${k}">${l}</button>`).join('')}</div>
-    <div class="card"><h3>${esc(target.name)} · ${per === 'today' ? 'today' : per === 'week' ? 'last 7 days' : 'last 30 days'}</h3>
+    <div class="card"><h3>📈 ${esc(target.name)} · ${per === 'today' ? 'today' : per === 'week' ? 'last 7 days' : 'last 30 days'}</h3>
+      <p class="hint" style="margin:-4px 0 10px">The totals for this period. "On time" is how many salats were prayed out of those due.</p>
       <div class="row" style="gap:8px"><div class="stat"><b>${s.points}</b><span>points</span></div><div class="stat"><b>${s.onTimePct ?? '–'}${s.onTimePct != null ? '%' : ''}</b><span>on time</span></div><div class="stat"><b>${s.firsts}</b><span>firsts</span></div></div>
       <div class="row" style="gap:8px;margin-top:8px"><div class="stat"><b>${s.prayed}</b><span>prayed</span></div><div class="stat"><b>${s.missed}</b><span>missed</span></div><div class="stat"><b>${s.jamaat}</b><span>jamaat</span></div><div class="stat"><b>${s.extras}</b><span>extras</span></div></div>
       ${s.onTimePct != null ? `<div class="bar" style="margin-top:12px"><i style="width:${s.onTimePct}%"></i></div>` : ''}
     </div>
-    <div class="card"><div class="rgrid"><div></div>${PT.PRAYERS.map(p => `<div class="h">${ICON[p]}<br>${PT.PRAYER_NAMES[p]}</div>`).join('')}${grid}</div>
-      <p class="hint">Numbers = points. 🤲 Dua Kumail (+${S.KUMAIL_POINTS}). E excused · L prayed late · Q made up · F forgiven by a parent. ${parent ? 'Tap any dot to add, change or remove that salat, its time and its extras.' : 'Tap a red dot when you have made it up.'}</p></div>
+    <div class="card"><h3>📅 Day by day</h3>
+      <p class="hint" style="margin:-4px 0 10px">Each circle is one salat. A number means it was prayed and shows the points. Red −1 means it was missed. Empty means not due yet${parent ? '. <b>Parents:</b> if a salat was prayed but not recorded (e.g. at school), tap its circle to add it, choose the place they came and tick the extras' : ''}.</p>
+      <div class="rgrid"><div></div>${PT.PRAYERS.map(p => `<div class="h">${ICON[p]}<br>${PT.PRAYER_NAMES[p]}</div>`).join('')}${grid}</div>
+      <p class="hint">Key: 🤲 went to Dua Kumail (+${S.KUMAIL_POINTS}) · E excused · L prayed late · Q made up as qadha · F forgiven by a parent. ${parent ? '' : 'Tap a red circle once you have made it up as qadha.'}</p></div>
     ${target.role === 'child' ? kumailCard(thursdays(dates[dates.length - 1], dates[0]), [target], 'Dua Kumail') : ''}
-    <div class="card"><h3>🔁 Qadha (missed prayers)</h3>
+    <div class="card"><h3>🔁 Qadha (making up missed salat)</h3>
+      <p class="hint" style="margin:-4px 0 6px">Qadha means praying a missed salat later to make it up. This list shows salats missed in the last 30 days. When one has been made up, tap <b>Made up ✓</b> and the −1 is taken away.${parent ? ' (If a salat <i>was</i> prayed on time but not recorded, use the circles above instead.)' : ''}</p>
       ${qList.length ? qList.map(q => `<div class="row between" style="padding:8px 0;border-top:1px solid var(--line)"><span>${ICON[q.prayer]} ${PT.PRAYER_NAMES[q.prayer]} · ${fmtDate(q.date)}</span>${canQadha ? `<button class="btn small ghost" data-act="qadha" data-d="${q.date}" data-p="${q.prayer}" data-m="${target.id}">Made up ✓</button>` : ''}</div>`).join('') : `<p class="muted">Nothing to make up. Mashallah! 🌟</p>`}
-      <hr class="sep"><b class="small">Older qadha to make up</b><p class="hint" style="margin-top:2px">Keep count of qadha from before Salat Stars.</p>
+      <hr class="sep"><b class="small">Older qadha to make up</b><p class="hint" style="margin-top:2px">A simple counter for salats owed from before Salat Stars (for example from past years). Press + for each one owed and − when one is made up. It doesn't change points.</p>
       ${PT.PRAYERS.map(p => `<div class="row between" style="padding:6px 0"><span>${ICON[p]} ${PT.PRAYER_NAMES[p]}</span><span class="row">${canQadha ? `<button class="btn small ghost" data-act="qm" data-p="${p}" data-m="${target.id}" data-delta="-1">−</button>` : ''}<b style="min-width:34px;text-align:center">${manual[p] || 0}</b>${canQadha ? `<button class="btn small ghost" data-act="qm" data-p="${p}" data-m="${target.id}" data-delta="1">+</button>` : ''}</span></div>`).join('')}
     </div></div>`;
 }
@@ -435,10 +441,11 @@ function rewardsView() {
       ${parent ? `<button class="linkbtn small" data-act="delreward" data-id="${r.id}">Remove</button>` : ''}</div>`;
   };
   return `<div class="wrap"><h1 style="margin:12px 0">Rewards 🎁</h1>
+    <p class="hint" style="margin-top:-6px">Points add up to real rewards set by parents, and badges are earned along the way.</p>
     <div class="row" style="gap:8px"><div class="stat"><b>${stats.all.points}</b><span>total points</span></div><div class="stat"><b>🔥 ${stats.current}</b><span>streak</span></div><div class="stat"><b>${stats.best}</b><span>best streak</span></div></div>
     <div class="card"><h3>${parent ? 'Family rewards' : 'Your rewards'}</h3>${(parent ? f.rewards : mine).map(rewardCard).join('') || '<p class="muted">No rewards set yet.' + (parent ? ' Add one below.' : ' Ask a parent to add one!') + '</p>'}
       ${parent ? `<button class="btn block ghost" style="margin-top:10px" data-act="addreward">＋ Add a reward</button>` : ''}</div>
-    <div class="card"><h3>Badges</h3><div class="badges">${S.BADGES.map(b => `<div class="badge ${stats.badges.includes(b.id) ? '' : 'off'}"><div class="bi">${b.icon}</div><div class="bn">${b.name}</div><div class="bd">${b.desc}</div></div>`).join('')}</div></div>
+    <div class="card"><h3>Badges</h3><p class="hint" style="margin:-4px 0 10px">Bright badges are earned; faded ones are still to win.</p><div class="badges">${S.BADGES.map(b => `<div class="badge ${stats.badges.includes(b.id) ? '' : 'off'}"><div class="bi">${b.icon}</div><div class="bn">${b.name}</div><div class="bd">${b.desc}</div></div>`).join('')}</div></div>
   </div>`;
 }
 
@@ -456,6 +463,7 @@ function calendarView() {
   items.sort((x, y) => x.key < y.key ? -1 : 1);
   const icon = { martyrdom: '🖤', eid: '🎉', birth: '🌸', event: '📅' };
   return `<div class="wrap"><h1 style="margin:12px 0">Shia calendar 🌙</h1>
+    <p class="hint" style="margin-top:-6px">Today's Islamic date and the important days coming up.</p>
     <div class="card"><h2 class="center">${h.hd} ${HJ.HIJRI_MONTHS[h.hm - 1]} ${h.hy}</h2>
       <p class="center muted" style="margin:4px 0 0">${fmtLong(d)}</p>
       <p class="hint center">Hijri dates are calculated and may differ by a day from moon sighting. A parent can adjust this in Family → Settings.</p></div>
@@ -752,13 +760,17 @@ const handlers = {
     const school = S.schoolApplies(f, target, d, p);
     const LABEL = { open: 'not marked yet (still open)', missed: st.points < 0 ? 'missed (−1)' : 'missed', late: 'prayed late', forgiven: 'missed, forgiven', qadha: 'made up as qadha', excused: 'excused', notJoined: 'not recorded' };
     const nowText = st.status === 'prayed' ? `prayed · ${st.points} points` : LABEL[st.status] || st.status;
-    openSheet(`<h2>${firstName(target)} · ${ICON[p]} ${PT.PRAYER_NAMES[p]} · ${fmtDate(d)}</h2><p class="muted">Now: <b>${esc(nowText)}</b> · window ${t(w.start)}–${t(w.end)}</p>
+    const cur = !e ? '' : e.place ? 'place' + e.place : e.where ? e.where : Number.isFinite(e.pts) ? 'custom' : 'time';
+    openSheet(`<h2>${firstName(target)} · ${ICON[p]} ${PT.PRAYER_NAMES[p]} · ${fmtDate(d)}</h2><p class="muted">Use this when ${firstName(target)} prayed but it wasn't recorded, or to correct it. Now: <b>${esc(nowText)}</b></p>
       <form data-form="editprayer"><input type="hidden" name="m" value="${m}"><input type="hidden" name="d" value="${d}"><input type="hidden" name="p" value="${p}">
-      <label>Prayed at (decides 1st, 2nd, 3rd…)</label><input type="time" name="time" value="${timeVal}" required>
-      ${school ? `<label>Where</label>${Object.entries(S.SCHOOL_LABELS).map(([k, l]) => `<label class="check"><input type="radio" name="where" value="${k}" ${e?.where === k ? 'checked' : ''}> ${l} (${S.SCHOOL_POINTS[k]})</label>`).join('')}
-        <label class="check"><input type="radio" name="where" value="" ${!e?.where ? 'checked' : ''}> 👨‍👩‍👧 With the family (normal points)</label>` : ''}
-      <label>Points for this salat</label><input type="number" name="pts" min="0" max="100" inputmode="numeric" placeholder="Automatic (by time)" value="${Number.isFinite(e?.pts) ? e.pts : ''}">
-      <p class="hint">Leave blank to work it out from the time. Type a number (e.g. 1, 5 or 10) to give exactly that. Extras below always add 1 each.</p>
+      <label>How should this salat be scored?</label>
+      ${[1, 2, 3, 4, 5].map(n => `<label class="check"><input type="radio" name="how" value="place${n}" required ${cur === 'place' + n ? 'checked' : ''}> ${['🥇', '🥈', '🥉', '4️⃣', '5️⃣'][n - 1]} ${['1st', '2nd', '3rd', '4th', '5th'][n - 1]} place <span class="chip" style="margin-left:auto">${6 - n} pt${6 - n === 1 ? "" : "s"}</span></label>`).join('')}
+      ${school ? Object.entries(S.SCHOOL_LABELS).map(([k, l]) => `<label class="check"><input type="radio" name="how" value="${k}" ${cur === k ? 'checked' : ''}> ${l} <span class="chip" style="margin-left:auto">${S.SCHOOL_POINTS[k]} pts</span></label>`).join('') : ''}
+      <label class="check"><input type="radio" name="how" value="time" ${cur === 'time' ? 'checked' : ''}> ⏱ Work it out from the time they prayed</label>
+      <div class="row" style="margin:6px 0 0 34px;gap:8px"><span class="small muted">Prayed at</span><input type="time" name="time" value="${timeVal}" style="max-width:130px"></div>
+      <label class="check"><input type="radio" name="how" value="custom" ${cur === 'custom' ? 'checked' : ''}> ✏️ Give my own number of points</label>
+      <div class="row" style="margin:6px 0 0 34px;gap:8px"><span class="small muted">Points</span><input type="number" name="pts" min="0" max="100" inputmode="numeric" value="${Number.isFinite(e?.pts) && !e?.place ? e.pts : ''}" style="max-width:110px"></div>
+      <p class="hint">Pick the place they came in the family for this salat (1st gets 5 points, 5th gets 1). Extras below add 1 point each on top.</p>
       <label>Extras</label>
       ${C.EXTRAS.map(x => `<label class="check"><input type="checkbox" name="${x.id}" ${e?.extras?.[x.id] ? 'checked' : ''}> ${x.icon} ${x.label}</label>`).join('')}
       <label class="check"><input type="checkbox" name="jamaat" ${e?.jamaat ? 'checked' : ''}> 🤝 Jamaat with family</label>
@@ -923,7 +935,16 @@ const forms = {
   },
   async editprayer(fd) {
     const extras = Object.fromEntries(C.EXTRAS.map(x => [x.id, fd.get(x.id) === 'on']));
-    await act('editPrayer', { memberId: fd.get('m'), date: fd.get('d'), prayer: fd.get('p'), time: fd.get('time'), extras, jamaat: fd.get('jamaat') === 'on', where: fd.get('where') || undefined, pts: fd.get('pts') === '' ? null : +fd.get('pts') });
+    const how = fd.get('how') || '';
+    if (!how) throw new Error('Choose how to score this salat (e.g. 1st place).');
+    if (how === 'custom' && fd.get('pts') === '') throw new Error('Type the number of points to give.');
+    await act('editPrayer', {
+      memberId: fd.get('m'), date: fd.get('d'), prayer: fd.get('p'), extras, jamaat: fd.get('jamaat') === 'on',
+      time: how === 'time' ? fd.get('time') : undefined,
+      place: how.startsWith('place') ? +how.slice(5) : undefined,
+      where: S.SCHOOL_POINTS[how] ? how : undefined,
+      pts: how === 'custom' ? +fd.get('pts') : null
+    });
     closeSheet(); toast('Saved — points updated');
   },
   async range(fd) {

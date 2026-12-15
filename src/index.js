@@ -329,6 +329,7 @@ async function action(env, fam, body, origin) {
       fam.log[date][prayer][m.id] = {
         t: t.toISOString(), extras: body.extras || {}, jamaat: !!body.jamaat, edited: now.toISOString(),
         ...(body.pts !== undefined && body.pts !== null && body.pts !== '' && Number.isFinite(+body.pts) ? { pts: Math.max(0, Math.min(100, Math.round(+body.pts))) } : {}),
+        ...(+body.place >= 1 && +body.place <= 5 ? { place: Math.round(+body.place) } : {}),
         ...(SCHOOL_POINTS[body.where] && schoolApplies(fam, m, date, prayer) ? { where: body.where } : {})
       };
       break;

@@ -79,7 +79,7 @@ export function penaltiesApply(fam, member, date) {
  */
 export function rankPoints(fam, date, prayer) {
   const entries = Object.entries(fam.log?.[date]?.[prayer] || {})
-    .filter(([mid, e]) => !e.late && !e.where)
+    .filter(([mid, e]) => !e.late && !e.where && !e.place && !Number.isFinite(e.pts))
     .map(([mid, e]) => ({ mid, minute: Math.floor(new Date(e.t).getTime() / 60000) }))
     .sort((a, b) => a.minute - b.minute);
   const N = Math.max(fam.members.length, 1);
@@ -106,6 +106,12 @@ export function prayerStatus(fam, member, date, prayer, now = new Date()) {
   if (entry && !entry.late) {
     const mult = multiplier(fam, member, date);
     const extras = EXTRAS.filter(x => entry.extras?.[x.id]).length;
+    if (entry.place >= 1) {
+      // Place chosen by a parent: 1st = 5 points, 2nd = 4 … 5th = 1 (doubled in bonus periods like normal points)
+      const base = Math.max(1, 6 - entry.place);
+      const jam = entry.jamaat ? JAMAAT_BONUS : 0;
+      return { status: 'prayed', points: (base + extras + jam) * mult, rank: { place: entry.place, points: base }, placeSet: true, mult, extras, jamaat: !!entry.jamaat, t: entry.t };
+    }
     if (Number.isFinite(entry.pts)) {
       // Points set by a parent: exactly that number for the salat (no doubling), extras +1 each, jamaat bonus
       const jam = entry.jamaat ? JAMAAT_BONUS : 0;
