@@ -299,6 +299,7 @@ function todayView() {
     <div class="card">${rows}<p class="hint">Sunrise ${t(times.sunrise)} · Midnight (Jafari) ${t(times.midnight)} · ${esc(f.loc.label)}</p></div>
     ${familyTodayCard()}
     ${todayKumailCard()}
+    ${removalCard()}
     <div class="card"><h3>✨ Wisdom of the Ahlulbayt (as)</h3>
       <p style="margin:0 0 6px;font-size:16px;line-height:1.5">${esc(theme() === 'kids' ? saying.kid : saying.full)}</p>
       <p class="small muted" style="margin:0">— ${esc(saying.who)} · <i>${esc(saying.src)}</i></p></div>
@@ -338,6 +339,26 @@ function todayKumailCard() {
   return kumailCard([thu], kids, wd === 4 ? 'Dua Kumail tonight — who went?' : 'Dua Kumail last night — who went?');
 }
 
+// Point removal card: everyone can see it; only parents can press the buttons
+function removalCard() {
+  const f = fam(), d = todayKey(), parent = isParent();
+  const kids = f.members.filter(x => x.role === 'child');
+  if (!kids.length) return '';
+  const R = Object.fromEntries(S.REMOVAL_REASONS.map(r => [r.id, r]));
+  const rows = kids.map(k => {
+    const list = S.removalsOn(f, k, d);
+    const total = list.reduce((a, r) => a + r.pts, 0);
+    const dis = parent ? '' : 'disabled';
+    return `<div class="removal-row"><span style="flex:1;min-width:120px">${avatarOf(k)} <b>${firstName(k)}</b>${total ? ` <span class="minus">−${total} today</span>` : ''}</span>
+      <button class="btn small ghost" ${dis} data-act="removepts" data-m="${k.id}" data-r="phone">📱 Phone usage</button>
+      <button class="btn small ghost" ${dis} data-act="removepts" data-m="${k.id}" data-r="bedroom">🛏️ Untidy bedroom</button>
+      <button class="btn small ghost" ${dis} data-act="removepts" data-m="${k.id}" data-r="">➖ Other</button>
+      ${list.map(r => `<div class="small" style="width:100%;margin-left:30px"><span class="minus">−${r.pts}</span> ${R[r.reason]?.icon || ''} ${esc(R[r.reason]?.label || 'Other')}${r.note ? ' · ' + esc(r.note) : ''}${parent ? ` <button class="linkbtn small" data-act="undoremoval" data-id="${r.id}">Undo</button>` : ''}</div>`).join('')}</div>`;
+  }).join('');
+  return `<div class="card"><h3>🚫 Point removal</h3>
+    <p class="hint" style="margin:-4px 0 6px">Points can be taken away for things like phone use or an untidy bedroom. ${parent ? 'Tap a button, then say how many points and why.' : 'Only parents can use these buttons.'}</p>${rows}</div>`;
+}
+
 function familyTodayCard() {
   const f = fam(), d = todayKey(), parent = isParent();
   const rank = S.league(f, d, 'today', now());
@@ -351,11 +372,12 @@ function familyTodayCard() {
       if (st.status === 'missed') label = '✕';
       return `<td><span class="dot ${cls}">${label}</span></td>`;
     }).join('');
-    return `<tr><td><span style="font-size:18px">${avatarOf(r.member)}</span> ${firstName(r.member)}</td>${dots}<td><b>${r.points}</b></td></tr>`;
+    const minus = S.removedOn(f, r.member, d);
+    return `<tr><td><span style="font-size:18px">${avatarOf(r.member)}</span> ${firstName(r.member)}</td>${dots}<td>${minus ? `<span class="minus">−${minus}</span>` : ''}</td><td><b>${r.points}</b></td></tr>`;
   }).join('');
   return `<div class="card"><div class="row between"><h3>👨‍👩‍👧‍👦 Today's family stars</h3><button class="linkbtn" data-act="tab" data-tab="league">League →</button></div>
-    <table class="fgrid"><tr><th></th>${PT.PRAYERS.map(p => `<th>${ICON[p]}</th>`).join('')}<th>Pts</th></tr>${rows}</table>
-    <p class="hint">Numbers show who prayed 1st, 2nd, 3rd…</p></div>`;
+    <table class="fgrid"><tr><th></th>${PT.PRAYERS.map(p => `<th>${ICON[p]}</th>`).join('')}<th>➖</th><th>Pts</th></tr>${rows}</table>
+    <p class="hint">Numbers show who prayed 1st, 2nd, 3rd… A red figure is points taken away today.</p></div>`;
 }
 
 // ---------- League ----------
@@ -394,7 +416,8 @@ function reportView() {
       const tappable = parent ? (st.status !== 'upcoming' && !(st.status === 'notJoined' && day < (target.joined || ''))) : (target.id === state.me && st.status === 'missed');
       return `<div class="c">${tappable ? `<button class="dot ${st.status}" data-act="fix" data-d="${day}" data-p="${p}" data-m="${target.id}">${label}</button>` : `<span class="dot ${st.status === 'notJoined' ? '' : st.status}">${label}</span>`}</div>`;
     }).join('');
-    return `<div class="d">${fmtDate(day, { weekday: 'short', day: 'numeric' })}${S.wentKumail(f, target, day) ? ' 🤲' : ''}</div>${cells}`;
+    const minus = S.removedOn(f, target, day);
+    return `<div class="d">${fmtDate(day, { weekday: 'short', day: 'numeric' })}${S.wentKumail(f, target, day) ? ' 🤲' : ''}</div>${cells}<div class="c">${minus ? `<span class="minus">−${minus}</span>` : ''}</div>`;
   }).join('');
   const qList = S.qadhaList(f, target, d, now()).slice(-30).reverse();
   const manual = f.qadhaManual?.[target.id] || {};
@@ -411,8 +434,10 @@ function reportView() {
     </div>
     <div class="card"><h3>📅 Day by day</h3>
       <p class="hint" style="margin:-4px 0 10px">Each circle is one salat. A number means it was prayed and shows the points. Red −1 means it was missed. Empty means not due yet${parent ? '. <b>Parents:</b> if a salat was prayed but not recorded (e.g. at school), tap its circle to add it, choose the place they came and tick the extras' : ''}.</p>
-      <div class="rgrid"><div></div>${PT.PRAYERS.map(p => `<div class="h">${ICON[p]}<br>${PT.PRAYER_NAMES[p]}</div>`).join('')}${grid}</div>
-      <p class="hint">Key: 🤲 went to Dua Kumail (+${S.KUMAIL_POINTS}) · E excused · L prayed late · Q made up as qadha · F forgiven by a parent. ${parent ? '' : 'Tap a red circle once you have made it up as qadha.'}</p></div>
+      <div class="rgrid"><div></div>${PT.PRAYERS.map(p => `<div class="h">${ICON[p]}<br>${PT.PRAYER_NAMES[p]}</div>`).join('')}<div class="h">➖<br>Removed</div>${grid}</div>
+      <p class="hint">Key: red figure on the right = points taken away that day · 🤲 went to Dua Kumail (+${S.KUMAIL_POINTS}) · E excused · L prayed late · Q made up as qadha · F forgiven by a parent. ${parent ? '' : 'Tap a red circle once you have made it up as qadha.'}</p></div>
+    ${target.role === 'child' ? (() => { const R = Object.fromEntries(S.REMOVAL_REASONS.map(r => [r.id, r])); const list = (f.removals || []).filter(r => r.mid === target.id && dates.includes(r.date)).sort((a, b) => a.at < b.at ? 1 : -1);
+      return `<div class="card"><h3>🚫 Points taken away</h3><p class="hint" style="margin:-4px 0 6px">Points a parent removed in this period, and why.</p>${list.length ? list.map(r => `<div class="row between small" style="padding:6px 0;border-top:1px solid var(--line)"><span>${fmtDate(r.date)} · ${R[r.reason]?.icon || ''} ${esc(R[r.reason]?.label || 'Other')}${r.note ? ' · ' + esc(r.note) : ''}</span><span class="minus">−${r.pts}</span></div>`).join('') + `<p class="small" style="margin:8px 0 0">Total taken away: <span class="minus">−${s.removed}</span></p>` : '<p class="muted">None — well done! 🌟</p>'}</div>`; })() : ''}
     ${target.role === 'child' ? kumailCard(thursdays(dates[dates.length - 1], dates[0]), [target], 'Dua Kumail') : ''}
     <div class="card"><h3>🔁 Qadha (making up missed salat)</h3>
       <p class="hint" style="margin:-4px 0 6px">Qadha means praying a missed salat later to make it up. This list shows salats missed in the last 30 days. When one has been made up, tap <b>Made up ✓</b> and the −1 is taken away.${parent ? ' (If a salat <i>was</i> prayed on time but not recorded, use the circles above instead.)' : ''}</p>
@@ -784,6 +809,19 @@ const handlers = {
       <button class="btn block ghost" style="margin-top:8px" data-act="ovr" data-v="" data-d="${d}" data-p="${p}" data-m="${m}">Clear (back to missed)</button>` : ''}
       <button class="btn block ghost" style="margin-top:8px" data-act="close">Cancel</button>`);
   },
+  removepts: el => {
+    if (!isParent()) return;
+    const k = fam().members.find(x => x.id === el.dataset.m), r0 = el.dataset.r;
+    openSheet(`<h2>🚫 Remove points from ${firstName(k)}</h2>
+      <form data-form="removepts"><input type="hidden" name="m" value="${k.id}">
+      <label>How many points do you want to remove?</label><input type="number" name="pts" min="1" max="500" inputmode="numeric" required autofocus>
+      <label>Why are you removing these points?</label>
+      ${S.REMOVAL_REASONS.map(r => `<label class="check"><input type="radio" name="reason" value="${r.id}" required ${r.id === r0 ? 'checked' : ''}> ${r.icon} ${r.label}</label>`).join('')}
+      <label>Note (optional)</label><input name="note" maxlength="120" placeholder="e.g. on phone after 9pm">
+      <div class="err" id="err"></div>
+      <button class="btn block danger" style="margin-top:16px">Remove points</button></form>`);
+  },
+  undoremoval: el => { if (confirmBox('Give these points back?')) run(async () => { await act('undoRemoval', { id: el.dataset.id }); toast('Points given back'); }); },
   kumail: el => run(async () => {
     const { d, m, on } = el.dataset;
     await act('kumail', { memberId: m, date: d, on: on === '1' });
@@ -932,6 +970,13 @@ const forms = {
   async reward(fd) {
     await act('addReward', { title: fd.get('title'), points: +fd.get('points'), memberId: fd.get('memberId') || null });
     closeSheet(); toast('Reward added 🎁');
+  },
+  async removepts(fd) {
+    const pts = +fd.get('pts');
+    if (!(pts >= 1)) throw new Error('Enter how many points to remove.');
+    if (!fd.get('reason')) throw new Error('Choose why the points are being removed.');
+    await act('removePoints', { memberId: fd.get('m'), pts, reason: fd.get('reason'), note: fd.get('note') || '' });
+    closeSheet(); toast(`${pts} points removed`);
   },
   async editprayer(fd) {
     const extras = Object.fromEntries(C.EXTRAS.map(x => [x.id, fd.get(x.id) === 'on']));

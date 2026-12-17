@@ -145,13 +145,26 @@ export function prayerStatus(fam, member, date, prayer, now = new Date()) {
 export const KUMAIL_POINTS = 15;
 export const wentKumail = (fam, member, date) => !!fam.kumail?.[date]?.[member.id];
 
+// Point removal: parents take points away (phone usage, untidy bedroom…). Shown as a red minus figure for the day.
+export const REMOVAL_REASONS = [
+  { id: 'phone', label: 'Phone usage', icon: '📱' },
+  { id: 'behaviour', label: 'Bad behaviour', icon: '😠' },
+  { id: 'bedroom', label: 'Untidy bedroom', icon: '🛏️' },
+  { id: 'listening', label: 'Not listening', icon: '🙉' },
+  { id: 'other', label: 'Other', icon: '✏️' }
+];
+export const removalsOn = (fam, member, date) => (fam.removals || []).filter(r => r.mid === member.id && r.date === date);
+export const removedOn = (fam, member, date) => removalsOn(fam, member, date).reduce((a, r) => a + r.pts, 0);
+
 export function dayScore(fam, member, date, now = new Date()) {
   const per = {};
   let points = 0;
   for (const p of PRAYERS) { per[p] = prayerStatus(fam, member, date, p, now); points += per[p].points; }
   const kumail = wentKumail(fam, member, date);
   if (kumail) points += KUMAIL_POINTS;
-  return { per, points, kumail };
+  const removed = removedOn(fam, member, date);
+  points -= removed;
+  return { per, points, kumail, removed };
 }
 
 /** All date keys from a to b inclusive. */
@@ -167,10 +180,11 @@ export function earliestDate(fam) {
 
 /** Summary for a member across dates. Total never goes below zero. */
 export function summary(fam, member, dates, now = new Date()) {
-  const s = { points: 0, prayed: 0, firsts: 0, missed: 0, late: 0, excused: 0, qadha: 0, extras: 0, jamaat: 0, possible: 0, forgiven: 0, kumail: 0 };
+  const s = { points: 0, prayed: 0, firsts: 0, missed: 0, late: 0, excused: 0, qadha: 0, extras: 0, jamaat: 0, possible: 0, forgiven: 0, kumail: 0, removed: 0 };
   for (const d of dates) {
-    const { per, points, kumail } = dayScore(fam, member, d, now);
+    const { per, points, kumail, removed } = dayScore(fam, member, d, now);
     s.points += points;
+    s.removed += removed;
     if (kumail) s.kumail++;
     for (const p of PRAYERS) {
       const st = per[p];

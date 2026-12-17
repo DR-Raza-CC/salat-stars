@@ -185,7 +185,7 @@ async function requireParent(fam, body) {
   return null;
 }
 
-const PARENT_ACTIONS = new Set(['addMember', 'updateMember', 'removeMember', 'override', 'addReward', 'removeReward', 'giveReward', 'settings', 'logFor', 'qadhaFor', 'freshStart', 'setPhoto', 'editPrayer', 'kumail']);
+const PARENT_ACTIONS = new Set(['addMember', 'updateMember', 'removeMember', 'override', 'addReward', 'removeReward', 'giveReward', 'settings', 'logFor', 'qadhaFor', 'freshStart', 'setPhoto', 'editPrayer', 'kumail', 'removePoints', 'undoRemoval']);
 
 async function action(env, fam, body, origin) {
   const t = body.type;
@@ -293,6 +293,22 @@ async function action(env, fam, body, origin) {
         .map(p => ({ start: p.start, end: p.end, x: Math.min(5, Math.max(2, +p.x || 2)), who: p.who === 'all' ? 'all' : 'school', name: String(p.name || 'Bonus points').slice(0, 60) }));
       break;
     }
+    case 'removePoints': {
+      // Parent takes points away from a child for a reason (phone usage, untidy bedroom…)
+      const m = member(body.memberId);
+      if (!m || m.role !== 'child') return bad('Points can only be removed from children.');
+      const pts = Math.round(+body.pts);
+      if (!(pts >= 1 && pts <= 500)) return bad('Enter how many points to remove (1–500).');
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(body.date || '') && body.date <= today ? body.date : today;
+      const reason = ['phone', 'behaviour', 'bedroom', 'listening', 'other'].includes(body.reason) ? body.reason : 'other';
+      fam.removals ||= [];
+      fam.removals.push({ id: rid(), mid: m.id, date, pts, reason, note: String(body.note || '').slice(0, 120), by: body.actor, at: now.toISOString() });
+      break;
+    }
+    case 'undoRemoval': {
+      fam.removals = (fam.removals || []).filter(r => r.id !== body.id);
+      break;
+    }
     case 'kumail': {
       // Parent marks that a child went to Dua Kumail on a given (Thursday) date: +15 points that day
       const m = member(body.memberId);
@@ -358,6 +374,7 @@ async function action(env, fam, body, origin) {
       }
       for (const map of [fam.overrides, fam.qadhaDone]) for (const k of Object.keys(map)) { const [d, p] = k.split('|'); if (ended(d, p)) delete map[k]; }
       for (const d of Object.keys(fam.kumail || {})) if (d < today) delete fam.kumail[d];
+      fam.removals = (fam.removals || []).filter(r => r.date >= today);
       for (const r of fam.rewards) r.given = {};
       for (const m of fam.members) { m.joined = today; m.joinedAt = now.toISOString(); }
       fam.createdAt = now.toISOString();
