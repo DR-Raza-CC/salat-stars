@@ -298,9 +298,9 @@ async function action(env, fam, body, origin) {
       const m = member(body.memberId);
       if (!m || m.role !== 'child') return bad('Points can only be removed from children.');
       const pts = Math.round(+body.pts);
-      if (!(pts >= 1 && pts <= 500)) return bad('Enter how many points to remove (1–500).');
+      if (!(pts >= 1 && pts <= 5000)) return bad('Enter how many points to remove.');
       const date = /^\d{4}-\d{2}-\d{2}$/.test(body.date || '') && body.date <= today ? body.date : today;
-      const reason = ['phone', 'behaviour', 'bedroom', 'listening', 'other'].includes(body.reason) ? body.reason : 'other';
+      const reason = ['phone', 'behaviour', 'bedroom', 'listening', 'hijab', 'spotcheck', 'other'].includes(body.reason) ? body.reason : 'other';
       fam.removals ||= [];
       fam.removals.push({ id: rid(), mid: m.id, date, pts, reason, note: String(body.note || '').slice(0, 120), by: body.actor, at: now.toISOString() });
       break;

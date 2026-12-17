@@ -151,8 +151,16 @@ export const REMOVAL_REASONS = [
   { id: 'behaviour', label: 'Bad behaviour', icon: '😠' },
   { id: 'bedroom', label: 'Untidy bedroom', icon: '🛏️' },
   { id: 'listening', label: 'Not listening', icon: '🙉' },
+  { id: 'hijab', label: 'Not wearing hijab properly', icon: '🧕' },
+  { id: 'spotcheck', label: 'Namaz not done properly (spot check)', icon: '🕌', rule: "a whole week's points" },
   { id: 'other', label: 'Other', icon: '✏️' }
 ];
+/** Points earned in the last 7 days (before any removals) — what a failed namaz spot check takes away. */
+export function weekPoints(fam, member, todayKey, now = new Date()) {
+  let total = 0;
+  for (let i = 0; i < 7; i++) { const d = addDays(todayKey, -i); const ds = dayScore(fam, member, d, now); total += ds.points + ds.removed; }
+  return Math.max(0, total);
+}
 export const removalsOn = (fam, member, date) => (fam.removals || []).filter(r => r.mid === member.id && r.date === date);
 export const removedOn = (fam, member, date) => removalsOn(fam, member, date).reduce((a, r) => a + r.pts, 0);
 

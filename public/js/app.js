@@ -352,11 +352,17 @@ function removalCard() {
     return `<div class="removal-row"><span style="flex:1;min-width:120px">${avatarOf(k)} <b>${firstName(k)}</b>${total ? ` <span class="minus">−${total} today</span>` : ''}</span>
       <button class="btn small ghost" ${dis} data-act="removepts" data-m="${k.id}" data-r="phone">📱 Phone usage</button>
       <button class="btn small ghost" ${dis} data-act="removepts" data-m="${k.id}" data-r="bedroom">🛏️ Untidy bedroom</button>
+      ${k.sex === 'f' ? `<button class="btn small ghost" ${dis} data-act="removepts" data-m="${k.id}" data-r="hijab">🧕 Hijab</button>` : ''}
+      <button class="btn small ghost" ${dis} data-act="removepts" data-m="${k.id}" data-r="spotcheck">🕌 Spot check</button>
       <button class="btn small ghost" ${dis} data-act="removepts" data-m="${k.id}" data-r="">➖ Other</button>
       ${list.map(r => `<div class="small" style="width:100%;margin-left:30px"><span class="minus">−${r.pts}</span> ${R[r.reason]?.icon || ''} ${esc(R[r.reason]?.label || 'Other')}${r.note ? ' · ' + esc(r.note) : ''}${parent ? ` <button class="linkbtn small" data-act="undoremoval" data-id="${r.id}">Undo</button>` : ''}</div>`).join('')}</div>`;
   }).join('');
   return `<div class="card"><h3>🚫 Point removal</h3>
-    <p class="hint" style="margin:-4px 0 6px">Points can be taken away for things like phone use or an untidy bedroom. ${parent ? 'Tap a button, then say how many points and why.' : 'Only parents can use these buttons.'}</p>${rows}</div>`;
+    <p class="hint" style="margin:-4px 0 6px">${parent ? 'Tap a button, then say how many points and why.' : 'Only parents can use these buttons.'}</p>
+    <div style="background:var(--chip);border-radius:var(--radius-sm);padding:10px 12px;margin:6px 0 8px"><b class="small">📋 The rules — points are taken away for:</b>
+      <ul class="small" style="margin:6px 0 0;padding-left:18px;line-height:1.6">${S.REMOVAL_REASONS.filter(r => r.id !== 'other').map(r => `<li>${r.icon} ${r.label}${r.rule ? ` — <b class="minus">${r.rule}</b>` : ''}</li>`).join('')}</ul>
+      <p class="small muted" style="margin:6px 0 0">🕌 Parents may do a namaz spot check at any time. If the namaz wasn't done properly, a whole week's points are taken away.</p></div>
+    ${rows}</div>`;
 }
 
 function familyTodayCard() {
@@ -812,9 +818,11 @@ const handlers = {
   removepts: el => {
     if (!isParent()) return;
     const k = fam().members.find(x => x.id === el.dataset.m), r0 = el.dataset.r;
+    const week = S.weekPoints(fam(), k, todayKey(), now());
     openSheet(`<h2>🚫 Remove points from ${firstName(k)}</h2>
-      <form data-form="removepts"><input type="hidden" name="m" value="${k.id}">
-      <label>How many points do you want to remove?</label><input type="number" name="pts" min="1" max="500" inputmode="numeric" required autofocus>
+      <form data-form="removepts" data-week="${week}"><input type="hidden" name="m" value="${k.id}">
+      <label>How many points do you want to remove?</label><input type="number" name="pts" min="1" max="5000" inputmode="numeric" required autofocus value="${r0 === 'spotcheck' ? week : ''}">
+      <p class="hint" id="weekHint" style="${r0 === 'spotcheck' ? '' : 'display:none'}">🕌 Spot check: a whole week's points. ${firstName(k)} earned <b>${week}</b> points in the last 7 days, so that's filled in. You can change it.</p>
       <label>Why are you removing these points?</label>
       ${S.REMOVAL_REASONS.map(r => `<label class="check"><input type="radio" name="reason" value="${r.id}" required ${r.id === r0 ? 'checked' : ''}> ${r.icon} ${r.label}</label>`).join('')}
       <label>Note (optional)</label><input name="note" maxlength="120" placeholder="e.g. on phone after 9pm">
@@ -893,6 +901,15 @@ async function shrinkPhoto(file) {
   URL.revokeObjectURL(url);
   return cv.toDataURL('image/jpeg', 0.85);
 }
+document.addEventListener('change', e => {
+  // Point removal: choosing "spot check" fills in a week's points
+  const f = e.target.closest('[data-form="removepts"]');
+  if (f && e.target.name === 'reason') {
+    const spot = e.target.value === 'spotcheck';
+    if (spot) f.querySelector('[name=pts]').value = f.dataset.week;
+    const h = f.querySelector('#weekHint'); if (h) h.style.display = spot ? '' : 'none';
+  }
+});
 document.addEventListener('change', async e => {
   if (e.target.matches('[data-photo]') && e.target.files?.[0]) {
     try {
