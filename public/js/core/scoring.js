@@ -30,8 +30,8 @@ export const DEFAULT_HOLIDAYS = [
   { start: '2026-12-19', end: '2027-01-03', name: 'Christmas holidays' },
   { start: '2027-02-15', end: '2027-02-19', name: 'February half term' }
 ];
-// Double points for the school-bonus children over the Christmas holidays.
-export const DEFAULT_PERIODS = [{ start: '2026-12-18', end: '2027-01-03', x: 2, who: 'school', name: 'Christmas double points' }];
+// No double points unless a parent adds a period in Settings.
+export const DEFAULT_PERIODS = [];
 export const holidaysOf = fam => fam.schoolHolidays ?? DEFAULT_HOLIDAYS;
 export const periodsOf = fam => fam.bonusPeriods ?? DEFAULT_PERIODS;
 
